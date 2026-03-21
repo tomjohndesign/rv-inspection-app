@@ -22,13 +22,14 @@ export async function POST(req: Request) {
 - Photos: ${context.hasPhotos || 0}
 - Videos: ${context.hasVideos || 0}
 
-## Checkpoints
-${context.item.checkPoints.map((cp: string, i: number) => `${i + 1}. ${cp}`).join('\n')}
-
-## Guidance
-${context.item.guidance}
+## Inspection Checkpoints
+${(context.item.checkPoints || []).map((checkpoint: string, i: number) => 
+  `${i + 1}. ${checkpoint}`
+).join('\n')}
 
 ${context.item.knownIssue ? `## Known Issue Alert\n${context.item.knownIssue}` : ''}
+
+${context.item.manufacturerNote ? `## Manufacturer Note\n${context.item.manufacturerNote}` : ''}
 
 ## Your Role
 - Help identify and document issues

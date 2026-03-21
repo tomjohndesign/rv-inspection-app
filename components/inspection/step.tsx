@@ -4,7 +4,6 @@ import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useInspectionStore } from '@/lib/inspection-store';
 import type { InspectionZone, InspectionItem, InspectionStatus } from '@/lib/inspection-data';
-import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { 
   Check, 
@@ -15,7 +14,9 @@ import {
   Camera,
   MessageSquare,
   Sparkles,
-  Info
+  AlertCircle,
+  Video,
+  ExternalLink
 } from 'lucide-react';
 import { MediaCapture } from './media-capture';
 import { NotesInput } from './notes-input';
@@ -42,8 +43,8 @@ export function InspectionStep({ zone, item, itemIndex, totalItems }: Inspection
   const [showMediaCapture, setShowMediaCapture] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
   const [showAiAssistant, setShowAiAssistant] = useState(false);
-  const [showGuidance, setShowGuidance] = useState(false);
   const [captureType, setCaptureType] = useState<'photo' | 'video' | 'voice'>('photo');
+  const [expandedSteps, setExpandedSteps] = useState<Set<number>>(new Set());
   
   const currentResult = results[item.id];
   const currentStatus = currentResult?.status || 'pending';
@@ -55,6 +56,11 @@ export function InspectionStep({ zone, item, itemIndex, totalItems }: Inspection
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  
+  // Reset expanded steps when item changes
+  useEffect(() => {
+    setExpandedSteps(new Set());
+  }, [item.id]);
   
   useEffect(() => {
     const content = contentRef.current;
@@ -119,6 +125,16 @@ export function InspectionStep({ zone, item, itemIndex, totalItems }: Inspection
     setCaptureType(type);
     setShowMediaCapture(true);
   };
+  
+  const toggleStepExpand = (idx: number) => {
+    const next = new Set(expandedSteps);
+    if (next.has(idx)) {
+      next.delete(idx);
+    } else {
+      next.add(idx);
+    }
+    setExpandedSteps(next);
+  };
 
   return (
     <>
@@ -128,73 +144,140 @@ export function InspectionStep({ zone, item, itemIndex, totalItems }: Inspection
         className="flex-1 overflow-auto native-scroll"
         style={{ paddingBottom: '220px' }} // Space for fixed bottom bar
       >
-        {/* Item Title */}
+        {/* Item Header */}
         <div className="px-4 py-4 border-b">
           <h2 className="text-lg font-semibold leading-tight">{item.title}</h2>
+          <p className="text-sm text-muted-foreground mt-1">{item.location}</p>
+          
+          {/* Known Issue Banner */}
           {item.knownIssue && (
-            <p className="text-xs text-muted-foreground mt-1">Known issue flagged</p>
+            <div className="mt-3 p-3 bg-amber-500/10 border border-amber-500/30 rounded-lg flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+              <p className="text-sm text-amber-800 dark:text-amber-200">{item.knownIssue}</p>
+            </div>
+          )}
+          
+          {/* Manufacturer Note */}
+          {item.manufacturerNote && (
+            <p className="text-xs text-muted-foreground mt-2 italic">{item.manufacturerNote}</p>
+          )}
+          
+          {/* Video Reference Link */}
+          {item.videoReference && (
+            <a 
+              href={`https://www.brinkleyrv.com/owners-hub/model-g`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 flex items-center gap-2 text-sm text-muted-foreground active:text-foreground"
+            >
+              <Video className="w-4 h-4" />
+              <span className="underline">{item.videoReference}</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
           )}
         </div>
         
-        {/* Checkpoints */}
+        {/* Step-by-Step Instructions */}
         <div className="px-4 py-4">
-          <ul className="space-y-3">
-            {item.checkPoints.map((point, idx) => (
-              <li key={idx} className="flex items-start gap-3">
-                <span className="w-5 h-5 rounded-full border flex items-center justify-center text-xs flex-shrink-0 mt-0.5">
-                  {idx + 1}
-                </span>
-                <span className="text-sm leading-relaxed">{point}</span>
-              </li>
-            ))}
-          </ul>
+          <ol className="space-y-3">
+            {item.steps.map((step, idx) => {
+              const isExpanded = expandedSteps.has(idx);
+              const hasDetails = step.details || step.expectedResult || step.warningNote;
+              
+              return (
+                <li key={idx} className="border-b border-border/50 pb-3 last:border-0">
+                  <button
+                    onClick={() => hasDetails && toggleStepExpand(idx)}
+                    className={cn(
+                      "flex items-start gap-3 w-full text-left",
+                      hasDetails && "active:bg-muted/50 -mx-2 px-2 py-1 rounded"
+                    )}
+                  >
+                    <span className="w-6 h-6 rounded-full bg-muted flex items-center justify-center text-xs font-medium flex-shrink-0 mt-0.5">
+                      {idx + 1}
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium leading-relaxed">{step.instruction}</p>
+                      
+                      {/* Always visible details hint */}
+                      {hasDetails && !isExpanded && (
+                        <p className="text-xs text-muted-foreground mt-1">Tap for details</p>
+                      )}
+                    </div>
+                  </button>
+                  
+                  {/* Expanded Details */}
+                  {isExpanded && hasDetails && (
+                    <div className="ml-9 mt-2 space-y-2">
+                      {step.details && (
+                        <p className="text-sm text-muted-foreground">{step.details}</p>
+                      )}
+                      {step.expectedResult && (
+                        <div className="flex items-start gap-2">
+                          <Check className="w-4 h-4 text-green-600 flex-shrink-0 mt-0.5" />
+                          <p className="text-sm text-green-700 dark:text-green-400">{step.expectedResult}</p>
+                        </div>
+                      )}
+                      {step.warningNote && (
+                        <div className="flex items-start gap-2 p-2 bg-red-500/10 rounded">
+                          <AlertTriangle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
+                          <p className="text-sm text-red-700 dark:text-red-400 font-medium">{step.warningNote}</p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
           
-          {/* Guidance Toggle */}
-          <button
-            onClick={() => setShowGuidance(!showGuidance)}
-            className="flex items-center gap-2 mt-4 text-sm text-muted-foreground touch-target"
-          >
-            <Info className="w-4 h-4" />
-            {showGuidance ? 'Hide guidance' : 'Show guidance'}
-          </button>
-          
-          {showGuidance && (
-            <div className="mt-3 p-3 bg-muted rounded-lg">
-              <p className="text-sm leading-relaxed">{item.guidance}</p>
-              {item.knownIssue && (
-                <p className="text-sm leading-relaxed mt-2 pt-2 border-t border-border">
-                  <span className="font-medium">Known issue:</span> {item.knownIssue}
-                </p>
+          {/* Reference Image */}
+          {item.referenceImageUrl && (
+            <div className="mt-4 border rounded-lg overflow-hidden">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img 
+                src={item.referenceImageUrl} 
+                alt={item.referenceImageCaption || item.title}
+                className="w-full h-auto"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).style.display = 'none';
+                }}
+              />
+              {item.referenceImageCaption && (
+                <p className="text-xs text-muted-foreground p-2 border-t">{item.referenceImageCaption}</p>
               )}
             </div>
           )}
           
           {/* Attached Media */}
           {itemMedia.length > 0 && (
-            <div className="mt-4 flex gap-2 overflow-x-auto pb-2 native-scroll">
-              {itemMedia.map((m) => (
-                <button
-                  key={m.id}
-                  onClick={() => {
-                    if (m.type === 'photo') {
-                      setCaptureType('photo');
-                      setShowMediaCapture(true);
-                    }
-                  }}
-                  className="w-16 h-16 rounded-lg bg-muted flex-shrink-0 overflow-hidden border active:opacity-70"
-                >
-                  {m.type === 'photo' && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={m.dataUrl} alt="" className="w-full h-full object-cover" />
-                  )}
-                  {m.type === 'video' && (
-                    <div className="w-full h-full flex items-center justify-center text-xs text-muted-foreground">VID</div>
-                  )}
-                  {m.type === 'voice' && (
-                    <div className="w-full h-full flex items-center justify-center text-xs text-muted-foreground">REC</div>
-                  )}
-                </button>
-              ))}
+            <div className="mt-4">
+              <p className="text-xs font-medium text-muted-foreground mb-2">Your photos/videos</p>
+              <div className="flex gap-2 overflow-x-auto pb-2 native-scroll">
+                {itemMedia.map((m) => (
+                  <button
+                    key={m.id}
+                    onClick={() => {
+                      if (m.type === 'photo') {
+                        setCaptureType('photo');
+                        setShowMediaCapture(true);
+                      }
+                    }}
+                    className="w-16 h-16 rounded-lg bg-muted flex-shrink-0 overflow-hidden border active:opacity-70"
+                  >
+                    {m.type === 'photo' && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={m.dataUrl} alt="" className="w-full h-full object-cover" />
+                    )}
+                    {m.type === 'video' && (
+                      <div className="w-full h-full flex items-center justify-center text-xs text-muted-foreground">VID</div>
+                    )}
+                    {m.type === 'voice' && (
+                      <div className="w-full h-full flex items-center justify-center text-xs text-muted-foreground">REC</div>
+                    )}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
           
@@ -204,6 +287,7 @@ export function InspectionStep({ zone, item, itemIndex, totalItems }: Inspection
               onClick={() => setShowNotes(true)}
               className="mt-4 p-3 border rounded-lg w-full text-left active:bg-muted"
             >
+              <p className="text-xs font-medium text-muted-foreground mb-1">Your notes</p>
               <p className="text-sm whitespace-pre-wrap line-clamp-3">{currentResult.notes}</p>
             </button>
           )}
