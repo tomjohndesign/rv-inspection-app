@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useInspectionStore } from '@/lib/inspection-store';
-import { getTotalItems, ZONES } from '@/lib/inspection-data';
+import { getTotalItemCount, ZONES } from '@/lib/inspection-data';
 import { ClipboardCheck, ArrowRight, List } from 'lucide-react';
 
 export default function HomePage() {
@@ -12,7 +12,7 @@ export default function HomePage() {
   const hasActiveSession = sessionId && startedAt;
   const progress = getProgress();
   const completedItems = Object.keys(results).length;
-  const totalItems = getTotalItems();
+  const totalItems = getTotalItemCount();
   
   const handleStart = () => {
     startInspection('Tom Johnson', 'ANL RV Sales', '');
