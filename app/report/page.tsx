@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { useInspectionStore } from '@/lib/inspection-store';
 import { ZONES, getItemById } from '@/lib/inspection-data';
 import { Button } from '@/components/ui/button';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { 
   ChevronLeft, 
   Share2, 
@@ -19,6 +18,7 @@ import {
   Loader2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useNativeBack, useSwipeBack } from '@/hooks/use-native-navigation';
 
 // Simple markdown renderer
 function renderMarkdown(text: string) {
@@ -77,6 +77,7 @@ function renderMarkdown(text: string) {
 
 export default function ReportPage() {
   const router = useRouter();
+  const goBack = useNativeBack('/');
   const { 
     inspectorName, 
     dealershipName, 
@@ -87,6 +88,9 @@ export default function ReportPage() {
     media,
     globalAiHistory 
   } = useInspectionStore();
+  
+  // Enable swipe from left edge to go back
+  useSwipeBack(goBack);
   
   const [expandedZones, setExpandedZones] = useState<Set<string>>(new Set());
   const [isGenerating, setIsGenerating] = useState(false);
@@ -195,30 +199,28 @@ export default function ReportPage() {
     <div className="min-h-screen flex flex-col bg-background">
       {/* Header */}
       <header className="sticky top-0 z-50 bg-background border-b pt-safe">
-        <div className="flex items-center justify-between px-4 py-3">
-          <Button 
-            variant="ghost" 
-            size="icon"
-            onClick={() => router.push('/')}
-            className="h-10 w-10"
+        <div className="flex items-center justify-between px-2 py-2">
+          <button 
+            onClick={goBack}
+            className="h-11 w-11 flex items-center justify-center rounded-lg active:bg-muted"
+            aria-label="Go back"
           >
-            <ChevronLeft className="w-5 h-5" />
-          </Button>
+            <ChevronLeft className="w-6 h-6" />
+          </button>
           
-          <h1 className="font-semibold text-sm">Report</h1>
+          <h1 className="font-semibold">Report</h1>
           
-          <Button 
-            variant="ghost" 
-            size="icon"
+          <button 
             onClick={handleShare}
-            className="h-10 w-10"
+            className="h-11 w-11 flex items-center justify-center rounded-lg active:bg-muted"
+            aria-label="Share"
           >
             <Share2 className="w-5 h-5" />
-          </Button>
+          </button>
         </div>
       </header>
       
-      <ScrollArea className="flex-1">
+      <div className="flex-1 overflow-auto native-scroll">
         <div className="px-4 py-6 space-y-6">
           {/* Header Info */}
           <div className="border rounded-lg p-4">
@@ -393,7 +395,7 @@ export default function ReportPage() {
             </Button>
           </div>
         </div>
-      </ScrollArea>
+      </div>
     </div>
   );
 }

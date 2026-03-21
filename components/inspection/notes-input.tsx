@@ -5,6 +5,7 @@ import { useInspectionStore } from '@/lib/inspection-store';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { X, Mic, MicOff } from 'lucide-react';
+import { useSwipeBack } from '@/hooks/use-native-navigation';
 
 interface NotesInputProps {
   itemId: string;
@@ -17,6 +18,9 @@ export function NotesInput({ itemId, onClose }: NotesInputProps) {
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  
+  // Enable swipe from left edge to close
+  useSwipeBack(onClose);
   
   const currentNotes = results[itemId]?.notes || '';
   
@@ -92,19 +96,18 @@ export function NotesInput({ itemId, onClose }: NotesInputProps) {
   return (
     <div className="fixed inset-0 z-50 bg-background flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 pt-safe border-b">
-        <Button 
-          variant="ghost" 
-          size="icon"
+      <div className="flex items-center justify-between px-2 py-2 pt-safe border-b">
+        <button 
           onClick={onClose}
-          className="h-10 w-10"
+          className="h-11 w-11 flex items-center justify-center rounded-lg active:bg-muted"
+          aria-label="Close"
         >
-          <X className="w-5 h-5" />
-        </Button>
+          <X className="w-6 h-6" />
+        </button>
         
-        <span className="font-medium text-sm">Add Note</span>
+        <span className="font-semibold">Add Note</span>
         
-        <div className="w-10" />
+        <div className="w-11" />
       </div>
       
       {/* Existing Notes */}
@@ -126,23 +129,24 @@ export function NotesInput({ itemId, onClose }: NotesInputProps) {
         />
       </div>
       
-      {/* Actions */}
-      <div className="p-4 pb-safe border-t flex gap-3">
-        <Button
-          variant={isListening ? "default" : "outline"}
+      {/* Bottom Action Bar */}
+      <div className="bottom-bar px-4 py-3 flex gap-3">
+        <button
           onClick={toggleListening}
-          className="h-12 px-6"
           disabled={!recognitionRef.current}
+          className={`h-12 px-6 rounded-lg border flex items-center justify-center active:bg-muted ${
+            isListening ? 'bg-foreground text-background' : ''
+          } ${!recognitionRef.current ? 'opacity-30' : ''}`}
         >
           {isListening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
-        </Button>
+        </button>
         
-        <Button
+        <button
           onClick={handleSave}
-          className="flex-1 h-12"
+          className="flex-1 h-12 rounded-lg bg-foreground text-background font-medium active:opacity-90"
         >
           Save
-        </Button>
+        </button>
       </div>
     </div>
   );

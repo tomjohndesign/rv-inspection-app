@@ -3,13 +3,17 @@
 import { useRouter } from 'next/navigation';
 import { useInspectionStore } from '@/lib/inspection-store';
 import { ZONES, getAllItems } from '@/lib/inspection-data';
-import { Button } from '@/components/ui/button';
-import { ChevronLeft, Check, AlertTriangle, X, Circle } from 'lucide-react';
+import { ChevronLeft, Check, AlertTriangle, X, Circle, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useNativeBack, useSwipeBack } from '@/hooks/use-native-navigation';
 
 export default function ChecklistPage() {
   const router = useRouter();
+  const goBack = useNativeBack('/');
   const { results, setCurrentItem, sessionId, startInspection } = useInspectionStore();
+  
+  // Enable swipe from left edge to go back
+  useSwipeBack(goBack);
   
   const allItems = getAllItems();
   
@@ -33,7 +37,7 @@ export default function ChecklistPage() {
     if (!result || result.status === 'pending') return '';
     switch (result.status) {
       case 'good':
-        return 'bg-muted';
+        return 'bg-muted/50';
       case 'concern':
         return 'bg-warning/10';
       case 'fail':
@@ -50,38 +54,38 @@ export default function ChecklistPage() {
   };
   
   let globalIndex = 0;
+  const completedCount = Object.keys(results).length;
   
   return (
     <div className="min-h-screen flex flex-col bg-background">
       {/* Header */}
-      <header className="sticky top-0 z-10 bg-background border-b px-4 py-3 pt-safe">
-        <div className="flex items-center gap-3">
-          <Button 
-            variant="ghost" 
-            size="icon"
-            onClick={() => router.back()}
-            className="h-10 w-10"
+      <header className="sticky top-0 z-10 bg-background border-b pt-safe">
+        <div className="flex items-center gap-2 px-2 py-2">
+          <button 
+            onClick={goBack}
+            className="h-11 w-11 flex items-center justify-center rounded-lg active:bg-muted"
+            aria-label="Go back"
           >
-            <ChevronLeft className="w-5 h-5" />
-          </Button>
-          <div>
+            <ChevronLeft className="w-6 h-6" />
+          </button>
+          <div className="flex-1">
             <h1 className="font-semibold">Checklist</h1>
             <p className="text-xs text-muted-foreground">
-              {Object.keys(results).length} of {allItems.length} rated
+              {completedCount} of {allItems.length} rated
             </p>
           </div>
         </div>
       </header>
       
       {/* Checklist */}
-      <div className="flex-1 overflow-auto pb-safe">
+      <div className="flex-1 overflow-auto native-scroll pb-safe">
         {ZONES.map((zone) => {
           const zoneStartIndex = globalIndex;
           
           return (
             <div key={zone.id} className="border-b last:border-b-0">
               {/* Zone Header */}
-              <div className="sticky top-0 bg-muted/50 px-4 py-2 border-b">
+              <div className="sticky top-0 bg-muted/80 backdrop-blur-sm px-4 py-2 border-b z-[1]">
                 <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                   {zone.name}
                 </p>
@@ -98,7 +102,7 @@ export default function ChecklistPage() {
                       key={item.id}
                       onClick={() => handleItemClick(currentGlobalIndex)}
                       className={cn(
-                        "w-full flex items-center gap-3 px-4 py-3 border-b last:border-b-0 text-left transition-colors active:bg-muted",
+                        "w-full flex items-center gap-3 px-4 py-3 border-b last:border-b-0 text-left transition-colors active:bg-muted touch-target",
                         getStatusStyle(item.id)
                       )}
                     >
@@ -108,7 +112,7 @@ export default function ChecklistPage() {
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium truncate">{item.title}</p>
                       </div>
-                      <ChevronLeft className="w-4 h-4 text-muted-foreground rotate-180 flex-shrink-0" />
+                      <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />
                     </button>
                   );
                 })}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useInspectionStore } from '@/lib/inspection-store';
 import type { InspectionZone, InspectionItem, InspectionStatus } from '@/lib/inspection-data';
@@ -51,6 +51,48 @@ export function InspectionStep({ zone, item, itemIndex, totalItems }: Inspection
   
   const isLastItem = itemIndex === totalItems - 1;
   
+  // Swipe gesture handling
+  const touchStartX = useRef<number | null>(null);
+  const touchStartY = useRef<number | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  
+  useEffect(() => {
+    const content = contentRef.current;
+    if (!content) return;
+    
+    const handleTouchStart = (e: TouchEvent) => {
+      touchStartX.current = e.touches[0].clientX;
+      touchStartY.current = e.touches[0].clientY;
+    };
+    
+    const handleTouchEnd = (e: TouchEvent) => {
+      if (touchStartX.current === null || touchStartY.current === null) return;
+      
+      const deltaX = e.changedTouches[0].clientX - touchStartX.current;
+      const deltaY = Math.abs(e.changedTouches[0].clientY - touchStartY.current);
+      
+      // Horizontal swipe: >100px X, <60px Y
+      if (Math.abs(deltaX) > 100 && deltaY < 60) {
+        if (deltaX > 0 && itemIndex > 0) {
+          prevItem();
+        } else if (deltaX < 0 && !isLastItem) {
+          nextItem();
+        }
+      }
+      
+      touchStartX.current = null;
+      touchStartY.current = null;
+    };
+    
+    content.addEventListener('touchstart', handleTouchStart, { passive: true });
+    content.addEventListener('touchend', handleTouchEnd, { passive: true });
+    
+    return () => {
+      content.removeEventListener('touchstart', handleTouchStart);
+      content.removeEventListener('touchend', handleTouchEnd);
+    };
+  }, [itemIndex, isLastItem, nextItem, prevItem]);
+  
   const handleStatusSelect = (status: InspectionStatus) => {
     setItemStatus(item.id, status);
     if (status === 'concern' || status === 'fail') {
@@ -80,7 +122,12 @@ export function InspectionStep({ zone, item, itemIndex, totalItems }: Inspection
 
   return (
     <>
-      <div className="flex-1 flex flex-col overflow-hidden">
+      {/* Scrollable content area */}
+      <div 
+        ref={contentRef}
+        className="flex-1 overflow-auto native-scroll"
+        style={{ paddingBottom: '220px' }} // Space for fixed bottom bar
+      >
         {/* Item Title */}
         <div className="px-4 py-4 border-b">
           <h2 className="text-lg font-semibold leading-tight">{item.title}</h2>
@@ -90,7 +137,7 @@ export function InspectionStep({ zone, item, itemIndex, totalItems }: Inspection
         </div>
         
         {/* Checkpoints */}
-        <div className="flex-1 overflow-auto px-4 py-4">
+        <div className="px-4 py-4">
           <ul className="space-y-3">
             {item.checkPoints.map((point, idx) => (
               <li key={idx} className="flex items-start gap-3">
@@ -105,7 +152,7 @@ export function InspectionStep({ zone, item, itemIndex, totalItems }: Inspection
           {/* Guidance Toggle */}
           <button
             onClick={() => setShowGuidance(!showGuidance)}
-            className="flex items-center gap-2 mt-4 text-sm text-muted-foreground"
+            className="flex items-center gap-2 mt-4 text-sm text-muted-foreground touch-target"
           >
             <Info className="w-4 h-4" />
             {showGuidance ? 'Hide guidance' : 'Show guidance'}
@@ -124,18 +171,17 @@ export function InspectionStep({ zone, item, itemIndex, totalItems }: Inspection
           
           {/* Attached Media */}
           {itemMedia.length > 0 && (
-            <div className="mt-4 flex gap-2 overflow-x-auto pb-2">
+            <div className="mt-4 flex gap-2 overflow-x-auto pb-2 native-scroll">
               {itemMedia.map((m) => (
                 <button
                   key={m.id}
                   onClick={() => {
                     if (m.type === 'photo') {
-                      // Open annotation for photos
                       setCaptureType('photo');
                       setShowMediaCapture(true);
                     }
                   }}
-                  className="w-14 h-14 rounded-lg bg-muted flex-shrink-0 overflow-hidden border"
+                  className="w-16 h-16 rounded-lg bg-muted flex-shrink-0 overflow-hidden border active:opacity-70"
                 >
                   {m.type === 'photo' && (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -154,95 +200,100 @@ export function InspectionStep({ zone, item, itemIndex, totalItems }: Inspection
           
           {/* Notes Preview */}
           {currentResult?.notes && (
-            <div className="mt-4 p-3 border rounded-lg">
-              <p className="text-sm whitespace-pre-wrap">{currentResult.notes}</p>
-            </div>
+            <button 
+              onClick={() => setShowNotes(true)}
+              className="mt-4 p-3 border rounded-lg w-full text-left active:bg-muted"
+            >
+              <p className="text-sm whitespace-pre-wrap line-clamp-3">{currentResult.notes}</p>
+            </button>
           )}
         </div>
+      </div>
+      
+      {/* Fixed Bottom Action Bar */}
+      <div className="bottom-bar px-4 py-3">
+        {/* Rating Buttons - Large touch targets */}
+        <div className="flex gap-2 mb-3">
+          <button
+            onClick={() => handleStatusSelect('good')}
+            className={cn(
+              "flex-1 h-14 rounded-lg border-2 flex items-center justify-center gap-2 text-base font-medium transition-colors active:scale-[0.98]",
+              currentStatus === 'good' 
+                ? "border-foreground bg-foreground text-background" 
+                : "border-border"
+            )}
+          >
+            <Check className="w-5 h-5" />
+            Good
+          </button>
+          <button
+            onClick={() => handleStatusSelect('concern')}
+            className={cn(
+              "flex-1 h-14 rounded-lg border-2 flex items-center justify-center gap-2 text-base font-medium transition-colors active:scale-[0.98]",
+              currentStatus === 'concern' 
+                ? "border-foreground bg-foreground text-background" 
+                : "border-border"
+            )}
+          >
+            <AlertTriangle className="w-5 h-5" />
+            Concern
+          </button>
+          <button
+            onClick={() => handleStatusSelect('fail')}
+            className={cn(
+              "flex-1 h-14 rounded-lg border-2 flex items-center justify-center gap-2 text-base font-medium transition-colors active:scale-[0.98]",
+              currentStatus === 'fail' 
+                ? "border-foreground bg-foreground text-background" 
+                : "border-border"
+            )}
+          >
+            <X className="w-5 h-5" />
+            Fail
+          </button>
+        </div>
         
-        {/* Bottom Actions */}
-        <div className="border-t bg-background px-4 py-4 pb-safe">
-          {/* Rating Buttons */}
-          <div className="flex gap-2 mb-4">
-            <Button
-              variant="outline"
-              onClick={() => handleStatusSelect('good')}
-              className={cn(
-                "flex-1 h-14 text-base border-2",
-                currentStatus === 'good' && "border-foreground bg-foreground text-background"
-              )}
-            >
-              <Check className="w-5 h-5 mr-2" />
-              Good
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => handleStatusSelect('concern')}
-              className={cn(
-                "flex-1 h-14 text-base border-2",
-                currentStatus === 'concern' && "border-foreground bg-foreground text-background"
-              )}
-            >
-              <AlertTriangle className="w-5 h-5 mr-2" />
-              Concern
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => handleStatusSelect('fail')}
-              className={cn(
-                "flex-1 h-14 text-base border-2",
-                currentStatus === 'fail' && "border-foreground bg-foreground text-background"
-              )}
-            >
-              <X className="w-5 h-5 mr-2" />
-              Fail
-            </Button>
-          </div>
+        {/* Tools Row */}
+        <div className="flex gap-2 mb-3">
+          <button
+            onClick={() => openCapture('photo')}
+            className="flex-1 h-11 rounded-lg border flex items-center justify-center active:bg-muted"
+          >
+            <Camera className="w-5 h-5" />
+          </button>
+          <button
+            onClick={() => setShowNotes(true)}
+            className="flex-1 h-11 rounded-lg border flex items-center justify-center active:bg-muted"
+          >
+            <MessageSquare className="w-5 h-5" />
+          </button>
+          <button
+            onClick={() => setShowAiAssistant(true)}
+            className="flex-1 h-11 rounded-lg border flex items-center justify-center active:bg-muted"
+          >
+            <Sparkles className="w-5 h-5" />
+          </button>
+        </div>
+        
+        {/* Navigation - Primary action */}
+        <div className="flex gap-2">
+          <button
+            onClick={handlePrev}
+            disabled={itemIndex === 0}
+            className={cn(
+              "h-12 px-4 rounded-lg border flex items-center justify-center active:bg-muted",
+              itemIndex === 0 && "opacity-30"
+            )}
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
           
-          {/* Tools Row */}
-          <div className="flex gap-2 mb-4">
-            <Button
-              variant="outline"
-              onClick={() => openCapture('photo')}
-              className="flex-1 h-11"
-            >
-              <Camera className="w-4 h-4" />
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => setShowNotes(true)}
-              className="flex-1 h-11"
-            >
-              <MessageSquare className="w-4 h-4" />
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => setShowAiAssistant(true)}
-              className="flex-1 h-11"
-            >
-              <Sparkles className="w-4 h-4" />
-            </Button>
-          </div>
-          
-          {/* Navigation */}
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              onClick={handlePrev}
-              disabled={itemIndex === 0}
-              className="h-12 px-4"
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </Button>
-            
-            <Button
-              onClick={handleNext}
-              className="flex-1 h-12"
-            >
-              {isLastItem ? 'Finish' : 'Next'}
-              {!isLastItem && <ChevronRight className="w-5 h-5 ml-1" />}
-            </Button>
-          </div>
+          <button
+            onClick={handleNext}
+            className="flex-1 h-12 rounded-lg bg-foreground text-background font-medium flex items-center justify-center gap-1 active:opacity-90"
+          >
+            {isLastItem ? 'Finish' : 'Next'}
+            {!isLastItem && <ChevronRight className="w-5 h-5" />}
+          </button>
         </div>
       </div>
       

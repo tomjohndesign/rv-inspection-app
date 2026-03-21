@@ -1,8 +1,8 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { Button } from '@/components/ui/button';
 import { ChevronLeft, List } from 'lucide-react';
+import { useNativeBack } from '@/hooks/use-native-navigation';
 
 interface InspectionHeaderProps {
   currentIndex: number;
@@ -16,18 +16,18 @@ export function InspectionHeader({
   zoneName 
 }: InspectionHeaderProps) {
   const router = useRouter();
+  const goBack = useNativeBack('/');
   
   return (
     <header className="sticky top-0 z-50 bg-background border-b pt-safe">
-      <div className="flex items-center justify-between px-4 py-3">
-        <Button 
-          variant="ghost" 
-          size="icon"
-          onClick={() => router.push('/')}
-          className="h-10 w-10"
+      <div className="flex items-center justify-between px-2 py-2">
+        <button 
+          onClick={goBack}
+          className="h-11 w-11 flex items-center justify-center rounded-lg active:bg-muted"
+          aria-label="Go back"
         >
-          <ChevronLeft className="w-5 h-5" />
-        </Button>
+          <ChevronLeft className="w-6 h-6" />
+        </button>
         
         <div className="text-center flex-1">
           <p className="text-xs text-muted-foreground">{zoneName}</p>
@@ -36,14 +36,13 @@ export function InspectionHeader({
           </p>
         </div>
         
-        <Button 
-          variant="ghost" 
-          size="icon"
+        <button 
           onClick={() => router.push('/checklist')}
-          className="h-10 w-10"
+          className="h-11 w-11 flex items-center justify-center rounded-lg active:bg-muted"
+          aria-label="View checklist"
         >
           <List className="w-5 h-5" />
-        </Button>
+        </button>
       </div>
       
       {/* Progress bar */}

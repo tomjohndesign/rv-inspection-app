@@ -5,6 +5,7 @@ import { useInspectionStore } from '@/lib/inspection-store';
 import { Button } from '@/components/ui/button';
 import { X, Camera, Video, Mic, Square, RotateCcw, Pencil } from 'lucide-react';
 import { ImageAnnotator } from './image-annotator';
+import { useSwipeBack } from '@/hooks/use-native-navigation';
 
 interface MediaCaptureProps {
   itemId: string;
@@ -19,6 +20,9 @@ export function MediaCapture({ itemId, type, onClose }: MediaCaptureProps) {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
+  
+  // Enable swipe from left edge to close
+  useSwipeBack(onClose);
   
   const [mode, setMode] = useState<'capture' | 'gallery'>('capture');
   const [isRecording, setIsRecording] = useState(false);
