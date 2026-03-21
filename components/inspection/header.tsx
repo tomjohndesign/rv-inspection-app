@@ -2,57 +2,57 @@
 
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
-import { Home, FileText } from 'lucide-react';
+import { ChevronLeft, List } from 'lucide-react';
 
 interface InspectionHeaderProps {
   currentIndex: number;
   totalItems: number;
-  completedCount: number;
   zoneName: string;
 }
 
 export function InspectionHeader({ 
   currentIndex, 
   totalItems, 
-  completedCount,
   zoneName 
 }: InspectionHeaderProps) {
   const router = useRouter();
-  const progressPercent = (completedCount / totalItems) * 100;
   
   return (
     <header className="sticky top-0 z-50 bg-background border-b pt-safe">
-      <div className="flex items-center justify-between px-4 py-2">
+      <div className="flex items-center justify-between px-4 py-3">
         <Button 
           variant="ghost" 
           size="icon"
           onClick={() => router.push('/')}
-          className="touch-target"
+          className="h-10 w-10"
         >
-          <Home className="w-5 h-5" />
-          <span className="sr-only">Home</span>
+          <ChevronLeft className="w-5 h-5" />
         </Button>
         
-        <div className="text-center">
+        <div className="text-center flex-1">
           <p className="text-xs text-muted-foreground">{zoneName}</p>
-          <p className="text-sm font-medium">
-            {currentIndex + 1} / {totalItems}
+          <p className="text-sm font-medium tabular-nums">
+            {currentIndex + 1} of {totalItems}
           </p>
         </div>
         
         <Button 
           variant="ghost" 
           size="icon"
-          onClick={() => router.push('/report')}
-          className="touch-target"
+          onClick={() => router.push('/checklist')}
+          className="h-10 w-10"
         >
-          <FileText className="w-5 h-5" />
-          <span className="sr-only">Report</span>
+          <List className="w-5 h-5" />
         </Button>
       </div>
       
-      <Progress value={progressPercent} className="h-1 rounded-none" />
+      {/* Progress bar */}
+      <div className="h-0.5 bg-muted">
+        <div 
+          className="h-full bg-foreground transition-all duration-300"
+          style={{ width: `${((currentIndex + 1) / totalItems) * 100}%` }}
+        />
+      </div>
     </header>
   );
 }

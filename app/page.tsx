@@ -1,20 +1,14 @@
 'use client';
 
-import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useInspectionStore } from '@/lib/inspection-store';
 import { getTotalItems, ZONES } from '@/lib/inspection-data';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { ClipboardCheck, ArrowRight, AlertTriangle } from 'lucide-react';
+import { ClipboardCheck, ArrowRight, List } from 'lucide-react';
 
 export default function HomePage() {
   const router = useRouter();
   const { startInspection, sessionId, startedAt, getProgress, results } = useInspectionStore();
-  
-  const [inspectorName, setInspectorName] = useState('');
-  const [dealershipName, setDealershipName] = useState('');
-  const [vin, setVin] = useState('');
   
   const hasActiveSession = sessionId && startedAt;
   const progress = getProgress();
@@ -22,13 +16,16 @@ export default function HomePage() {
   const totalItems = getTotalItems();
   
   const handleStart = () => {
-    if (!inspectorName.trim()) return;
-    startInspection(inspectorName.trim(), dealershipName.trim(), vin.trim());
+    startInspection('Tom Johnson', 'ANL RV Sales', '');
     router.push('/inspect');
   };
   
   const handleContinue = () => {
     router.push('/inspect');
+  };
+  
+  const handleViewChecklist = () => {
+    router.push('/checklist');
   };
   
   const handleViewReport = () => {
@@ -39,135 +36,126 @@ export default function HomePage() {
     <main className="min-h-screen flex flex-col px-4 py-6 pb-safe">
       {/* Header */}
       <div className="text-center mb-8">
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary mb-4">
-          <ClipboardCheck className="w-8 h-8 text-primary-foreground" />
+        <div className="inline-flex items-center justify-center w-14 h-14 rounded-xl bg-foreground mb-4">
+          <ClipboardCheck className="w-7 h-7 text-background" />
         </div>
-        <h1 className="text-2xl font-bold tracking-tight">G3970 Inspector</h1>
-        <p className="text-muted-foreground mt-1">2026 Brinkley Model G</p>
+        <h1 className="text-xl font-semibold tracking-tight">G3970 Inspector</h1>
+        <p className="text-sm text-muted-foreground mt-1">2026 Brinkley Model G</p>
       </div>
 
-      {/* Specs Card */}
-      <div className="bg-card border rounded-xl p-4 mb-6">
-        <div className="grid grid-cols-2 gap-3 text-sm">
-          <div>
-            <span className="text-muted-foreground">Length</span>
-            <p className="font-medium">45&apos; 5&quot;</p>
-          </div>
-          <div>
-            <span className="text-muted-foreground">GVWR</span>
-            <p className="font-medium">23,000 lbs</p>
-          </div>
-          <div>
-            <span className="text-muted-foreground">Zones</span>
-            <p className="font-medium">{ZONES.length} areas</p>
-          </div>
-          <div>
-            <span className="text-muted-foreground">Items</span>
-            <p className="font-medium">{totalItems} checks</p>
-          </div>
+      {/* Quick Stats */}
+      <div className="grid grid-cols-2 gap-3 mb-6">
+        <div className="border rounded-lg p-3">
+          <p className="text-2xl font-semibold">{ZONES.length}</p>
+          <p className="text-xs text-muted-foreground">Zones</p>
+        </div>
+        <div className="border rounded-lg p-3">
+          <p className="text-2xl font-semibold">{totalItems}</p>
+          <p className="text-xs text-muted-foreground">Checkpoints</p>
         </div>
       </div>
 
       {/* Your Config */}
-      <div className="bg-muted/50 border rounded-xl p-4 mb-6">
-        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">Your Configuration</p>
-        <div className="flex flex-wrap gap-2">
-          <span className="text-xs bg-background px-2 py-1 rounded">Queen Master</span>
-          <span className="text-xs bg-background px-2 py-1 rounded">Double Queens</span>
-          <span className="text-xs bg-background px-2 py-1 rounded">MORryde IS</span>
-          <span className="text-xs bg-background px-2 py-1 rounded">Slide Toppers</span>
-          <span className="text-xs bg-background px-2 py-1 rounded">Double Pane</span>
-          <span className="text-xs bg-background px-2 py-1 rounded">GEN-Y Hitch</span>
+      <div className="border rounded-lg p-3 mb-6">
+        <p className="text-xs text-muted-foreground mb-2">Configuration</p>
+        <div className="flex flex-wrap gap-1.5">
+          {['Queen Master', 'Double Queens', 'MORryde IS', 'Slide Toppers', 'Double Pane', 'GEN-Y Hitch'].map((opt) => (
+            <span key={opt} className="text-xs border px-2 py-0.5 rounded">{opt}</span>
+          ))}
         </div>
       </div>
 
-      {/* Known Issues Alert */}
-      <div className="bg-warning/10 border border-warning/30 rounded-xl p-4 mb-6">
-        <div className="flex items-start gap-3">
-          <AlertTriangle className="w-5 h-5 text-warning-foreground flex-shrink-0 mt-0.5" />
-          <div>
-            <p className="font-medium text-sm">2 Active Recalls</p>
-            <p className="text-xs text-muted-foreground mt-1">
-              Solar controller (25V042000) and entry steps (REC-2502) - included in checklist
-            </p>
-          </div>
-        </div>
+      {/* Recalls Notice */}
+      <div className="border rounded-lg p-3 mb-6">
+        <p className="text-xs text-muted-foreground mb-1">Active Recalls</p>
+        <p className="text-sm">Solar controller, entry steps</p>
       </div>
 
-      {/* Active Session */}
+      {/* Session Info */}
+      <div className="border rounded-lg p-3 mb-6">
+        <p className="text-xs text-muted-foreground mb-1">Inspector</p>
+        <p className="text-sm font-medium">Tom Johnson</p>
+        <p className="text-xs text-muted-foreground mt-2 mb-1">Dealership</p>
+        <p className="text-sm font-medium">ANL RV Sales</p>
+      </div>
+
+      {/* Active Session Progress */}
       {hasActiveSession && (
-        <div className="bg-success/10 border border-success/30 rounded-xl p-4 mb-6">
-          <p className="font-medium text-sm">Inspection in Progress</p>
-          <p className="text-xs text-muted-foreground mt-1">
-            {completedItems} of {totalItems} items rated
-            {progress.concern > 0 && ` • ${progress.concern} concerns`}
-            {progress.fail > 0 && ` • ${progress.fail} failures`}
-          </p>
-          <div className="flex gap-2 mt-3">
+        <div className="border rounded-lg p-3 mb-6">
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-xs text-muted-foreground">Progress</p>
+            <p className="text-xs font-medium">{completedItems}/{totalItems}</p>
+          </div>
+          <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+            <div 
+              className="h-full bg-foreground rounded-full transition-all"
+              style={{ width: `${(completedItems / totalItems) * 100}%` }}
+            />
+          </div>
+          {(progress.concern > 0 || progress.fail > 0) && (
+            <div className="flex gap-3 mt-2 text-xs">
+              {progress.concern > 0 && <span>{progress.concern} concerns</span>}
+              {progress.fail > 0 && <span>{progress.fail} failures</span>}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Actions */}
+      <div className="mt-auto space-y-3">
+        {hasActiveSession ? (
+          <>
             <Button 
               onClick={handleContinue}
-              className="flex-1 h-12 touch-target"
+              className="w-full h-14 text-base"
             >
-              Continue
-              <ArrowRight className="w-4 h-4 ml-2" />
+              Continue Inspection
+              <ArrowRight className="w-5 h-5 ml-2" />
             </Button>
-            {completedItems > 0 && (
+            <div className="flex gap-3">
               <Button 
                 variant="outline"
-                onClick={handleViewReport}
-                className="h-12 touch-target px-4"
+                onClick={handleViewChecklist}
+                className="flex-1 h-12"
               >
-                Report
+                <List className="w-4 h-4 mr-2" />
+                Checklist
               </Button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* New Inspection Form */}
-      {!hasActiveSession && (
-        <div className="flex-1 flex flex-col">
-          <p className="text-sm font-medium mb-3">Start New Inspection</p>
-          
-          <div className="space-y-3 mb-6">
-            <Input
-              placeholder="Your name"
-              value={inspectorName}
-              onChange={(e) => setInspectorName(e.target.value)}
-              className="h-12 text-base"
-            />
-            <Input
-              placeholder="Dealership (optional)"
-              value={dealershipName}
-              onChange={(e) => setDealershipName(e.target.value)}
-              className="h-12 text-base"
-            />
-            <Input
-              placeholder="VIN (optional)"
-              value={vin}
-              onChange={(e) => setVin(e.target.value)}
-              className="h-12 text-base font-mono"
-              maxLength={17}
-            />
-          </div>
-          
-          <Button 
-            onClick={handleStart}
-            disabled={!inspectorName.trim()}
-            className="h-14 text-lg touch-target"
-          >
-            Start Inspection
-            <ArrowRight className="w-5 h-5 ml-2" />
-          </Button>
-        </div>
-      )}
-
-      {/* Footer */}
-      <div className="mt-auto pt-6 text-center">
-        <p className="text-xs text-muted-foreground">
-          Estimated time: 4-6 hours
-        </p>
+              {completedItems > 0 && (
+                <Button 
+                  variant="outline"
+                  onClick={handleViewReport}
+                  className="flex-1 h-12"
+                >
+                  View Report
+                </Button>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <Button 
+              onClick={handleStart}
+              className="w-full h-14 text-base"
+            >
+              Start Inspection
+              <ArrowRight className="w-5 h-5 ml-2" />
+            </Button>
+            <Button 
+              variant="outline"
+              onClick={handleViewChecklist}
+              className="w-full h-12"
+            >
+              <List className="w-4 h-4 mr-2" />
+              View Full Checklist
+            </Button>
+          </>
+        )}
       </div>
+
+      <p className="text-xs text-muted-foreground text-center mt-6">
+        Estimated time: 4-6 hours
+      </p>
     </main>
   );
 }

@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useInspectionStore } from '@/lib/inspection-store';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { X, Mic, MicOff, Save } from 'lucide-react';
+import { X, Mic, MicOff } from 'lucide-react';
 
 interface NotesInputProps {
   itemId: string;
@@ -21,10 +21,8 @@ export function NotesInput({ itemId, onClose }: NotesInputProps) {
   const currentNotes = results[itemId]?.notes || '';
   
   useEffect(() => {
-    // Focus textarea on mount
     textareaRef.current?.focus();
     
-    // Initialize speech recognition if available
     if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
       const SpeechRecognition = (window as typeof window & { 
         SpeechRecognition?: typeof window.SpeechRecognition;
@@ -45,7 +43,6 @@ export function NotesInput({ itemId, onClose }: NotesInputProps) {
             transcript += event.results[i][0].transcript;
           }
           setNote(prev => {
-            // If this is a final result, append with proper spacing
             if (event.results[event.results.length - 1].isFinal) {
               return prev + (prev && !prev.endsWith(' ') ? ' ' : '') + transcript;
             }
@@ -53,21 +50,18 @@ export function NotesInput({ itemId, onClose }: NotesInputProps) {
           });
         };
         
-        recognition.onerror = () => {
-          setIsListening(false);
-        };
-        
-        recognition.onend = () => {
-          setIsListening(false);
-        };
+        recognition.onerror = () => setIsListening(false);
+        recognition.onend = () => setIsListening(false);
         
         recognitionRef.current = recognition;
       }
     }
     
     return () => {
-      if (recognitionRef.current) {
-        recognitionRef.current.stop();
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // Ignore errors from already-stopped recognition
       }
     };
   }, []);
@@ -75,12 +69,16 @@ export function NotesInput({ itemId, onClose }: NotesInputProps) {
   const toggleListening = () => {
     if (!recognitionRef.current) return;
     
-    if (isListening) {
-      recognitionRef.current.stop();
+    try {
+      if (isListening) {
+        recognitionRef.current.stop();
+        setIsListening(false);
+      } else {
+        recognitionRef.current.start();
+        setIsListening(true);
+      }
+    } catch {
       setIsListening(false);
-    } else {
-      recognitionRef.current.start();
-      setIsListening(true);
     }
   };
   
@@ -94,32 +92,25 @@ export function NotesInput({ itemId, onClose }: NotesInputProps) {
   return (
     <div className="fixed inset-0 z-50 bg-background flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between p-4 pt-safe border-b">
+      <div className="flex items-center justify-between px-4 py-3 pt-safe border-b">
         <Button 
           variant="ghost" 
           size="icon"
           onClick={onClose}
-          className="touch-target"
+          className="h-10 w-10"
         >
-          <X className="w-6 h-6" />
+          <X className="w-5 h-5" />
         </Button>
         
-        <span className="font-medium">Add Note</span>
+        <span className="font-medium text-sm">Add Note</span>
         
-        <Button 
-          variant="ghost" 
-          size="icon"
-          onClick={handleSave}
-          className="touch-target"
-        >
-          <Save className="w-5 h-5" />
-        </Button>
+        <div className="w-10" />
       </div>
       
       {/* Existing Notes */}
       {currentNotes && (
-        <div className="px-4 py-3 bg-muted/30 border-b">
-          <p className="text-xs font-medium text-muted-foreground mb-1">Previous Notes</p>
+        <div className="px-4 py-3 border-b bg-muted">
+          <p className="text-xs text-muted-foreground mb-1">Previous</p>
           <p className="text-sm whitespace-pre-wrap">{currentNotes}</p>
         </div>
       )}
@@ -130,37 +121,27 @@ export function NotesInput({ itemId, onClose }: NotesInputProps) {
           ref={textareaRef}
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="Type your notes here or use voice dictation..."
+          placeholder="Type or dictate your notes..."
           className="flex-1 text-base resize-none"
         />
       </div>
       
-      {/* Voice & Save */}
+      {/* Actions */}
       <div className="p-4 pb-safe border-t flex gap-3">
         <Button
-          variant={isListening ? "destructive" : "outline"}
+          variant={isListening ? "default" : "outline"}
           onClick={toggleListening}
-          className="h-14 touch-target px-6"
+          className="h-12 px-6"
           disabled={!recognitionRef.current}
         >
-          {isListening ? (
-            <>
-              <MicOff className="w-5 h-5 mr-2" />
-              Stop
-            </>
-          ) : (
-            <>
-              <Mic className="w-5 h-5 mr-2" />
-              Dictate
-            </>
-          )}
+          {isListening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
         </Button>
         
         <Button
           onClick={handleSave}
-          className="flex-1 h-14 touch-target"
+          className="flex-1 h-12"
         >
-          Save Note
+          Save
         </Button>
       </div>
     </div>

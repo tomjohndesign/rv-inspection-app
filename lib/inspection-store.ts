@@ -7,8 +7,16 @@ interface MediaItem {
   type: 'photo' | 'video' | 'voice';
   dataUrl: string;
   timestamp: number;
-  annotations?: string; // JSON string of annotation data
-  transcription?: string; // For voice notes
+  annotations?: string;
+  transcription?: string;
+}
+
+interface AiMessage {
+  role: 'user' | 'assistant';
+  content: string;
+  itemId?: string;
+  itemTitle?: string;
+  timestamp: number;
 }
 
 interface InspectionState {
@@ -27,8 +35,8 @@ interface InspectionState {
   results: Record<string, InspectionResult>;
   media: Record<string, MediaItem[]>;
   
-  // AI conversation history per item
-  aiConversations: Record<string, Array<{ role: 'user' | 'assistant'; content: string }>>;
+  // Global AI conversation history (persistent across all items)
+  globalAiHistory: AiMessage[];
   
   // Actions
   startInspection: (inspector: string, dealership: string, vin: string) => void;
@@ -42,7 +50,7 @@ interface InspectionState {
   updateMediaAnnotation: (itemId: string, mediaId: string, annotations: string) => void;
   removeMedia: (itemId: string, mediaId: string) => void;
   
-  addAiMessage: (itemId: string, role: 'user' | 'assistant', content: string) => void;
+  addGlobalAiMessage: (role: 'user' | 'assistant', content: string, itemId?: string, itemTitle?: string) => void;
   
   completeInspection: () => void;
   resetInspection: () => void;
@@ -62,7 +70,7 @@ export const useInspectionStore = create<InspectionState>()(
       currentItemIndex: 0,
       results: {},
       media: {},
-      aiConversations: {},
+      globalAiHistory: [],
       
       startInspection: (inspector, dealership, vin) => {
         set({
@@ -75,7 +83,7 @@ export const useInspectionStore = create<InspectionState>()(
           currentItemIndex: 0,
           results: {},
           media: {},
-          aiConversations: {},
+          globalAiHistory: [],
         });
       },
       
@@ -180,15 +188,14 @@ export const useInspectionStore = create<InspectionState>()(
         });
       },
       
-      addAiMessage: (itemId, role, content) => {
-        const { aiConversations } = get();
-        const existing = aiConversations[itemId] || [];
+      addGlobalAiMessage: (role, content, itemId, itemTitle) => {
+        const { globalAiHistory } = get();
         
         set({
-          aiConversations: {
-            ...aiConversations,
-            [itemId]: [...existing, { role, content }],
-          },
+          globalAiHistory: [
+            ...globalAiHistory,
+            { role, content, itemId, itemTitle, timestamp: Date.now() },
+          ],
         });
       },
       
@@ -207,7 +214,7 @@ export const useInspectionStore = create<InspectionState>()(
           currentItemIndex: 0,
           results: {},
           media: {},
-          aiConversations: {},
+          globalAiHistory: [],
         });
       },
       

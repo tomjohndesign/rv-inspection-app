@@ -27,15 +27,12 @@ export default function InspectPage() {
     return null;
   }
   
-  const completedCount = Object.values(results).filter(r => r.status !== 'pending').length;
-
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <InspectionHeader 
         currentIndex={currentItemIndex}
         totalItems={totalItems}
-        completedCount={completedCount}
-        zoneName={currentItem.zone.shortName}
+        zoneName={currentItem.zone.name}
       />
       
       <FloorPlanMini currentZoneId={currentItem.zone.id} />

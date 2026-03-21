@@ -979,3 +979,13 @@ export function getAllItemsFlat(): Array<{ zone: InspectionZone; item: Inspectio
   
   return items;
 }
+
+export function getAllItems(): InspectionItem[] {
+  const items: InspectionItem[] = [];
+  for (const zone of ZONES) {
+    for (const item of zone.items) {
+      items.push(item);
+    }
+  }
+  return items;
+}

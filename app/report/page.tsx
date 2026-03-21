@@ -7,7 +7,7 @@ import { ZONES, getItemById } from '@/lib/inspection-data';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { 
-  Home, 
+  ChevronLeft, 
   Share2, 
   FileText, 
   Check, 
@@ -16,12 +16,64 @@ import {
   ChevronDown,
   ChevronUp,
   Camera,
-  Video,
-  Mic,
-  MessageCircle,
   Loader2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+
+// Simple markdown renderer
+function renderMarkdown(text: string) {
+  const lines = text.split('\n');
+  const elements: React.ReactNode[] = [];
+  let listItems: string[] = [];
+  
+  const flushList = () => {
+    if (listItems.length > 0) {
+      elements.push(
+        <ul key={`list-${elements.length}`} className="list-disc list-inside space-y-1 my-2">
+          {listItems.map((item, i) => (
+            <li key={i} className="text-sm">{item}</li>
+          ))}
+        </ul>
+      );
+      listItems = [];
+    }
+  };
+  
+  lines.forEach((line, i) => {
+    const trimmed = line.trim();
+    
+    if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+      listItems.push(trimmed.slice(2));
+      return;
+    }
+    
+    if (/^\d+\.\s/.test(trimmed)) {
+      listItems.push(trimmed.replace(/^\d+\.\s/, ''));
+      return;
+    }
+    
+    flushList();
+    
+    if (trimmed.startsWith('### ')) {
+      elements.push(<h4 key={i} className="font-semibold text-sm mt-3 mb-1">{trimmed.slice(4)}</h4>);
+      return;
+    }
+    if (trimmed.startsWith('## ')) {
+      elements.push(<h3 key={i} className="font-semibold mt-3 mb-1">{trimmed.slice(3)}</h3>);
+      return;
+    }
+    
+    if (!trimmed) {
+      elements.push(<div key={i} className="h-2" />);
+      return;
+    }
+    
+    elements.push(<p key={i} className="text-sm leading-relaxed">{trimmed}</p>);
+  });
+  
+  flushList();
+  return <div className="space-y-1">{elements}</div>;
+}
 
 export default function ReportPage() {
   const router = useRouter();
@@ -33,7 +85,7 @@ export default function ReportPage() {
     completedAt,
     results, 
     media,
-    aiConversations 
+    globalAiHistory 
   } = useInspectionStore();
   
   const [expandedZones, setExpandedZones] = useState<Set<string>>(new Set());
@@ -52,20 +104,17 @@ export default function ReportPage() {
     });
   };
   
-  // Calculate stats
   const allResults = Object.values(results);
   const concerns = allResults.filter(r => r.status === 'concern');
   const failures = allResults.filter(r => r.status === 'fail');
   const goods = allResults.filter(r => r.status === 'good');
   const totalChecked = allResults.filter(r => r.status !== 'pending').length;
   
-  // Group results by zone
   const resultsByZone = ZONES.map(zone => {
     const zoneResults = zone.items.map(item => ({
       item,
       result: results[item.id],
       itemMedia: media[item.id] || [],
-      aiHistory: aiConversations[item.id] || [],
     })).filter(r => r.result);
     
     return {
@@ -84,13 +133,11 @@ export default function ReportPage() {
           text: `Inspection report for ${vin || 'Brinkley G3970'}`,
           url: window.location.href,
         });
-      } catch (err) {
-        // User cancelled
+      } catch {
+        // Cancelled
       }
     } else {
-      // Fallback to clipboard
       await navigator.clipboard.writeText(window.location.href);
-      alert('Link copied to clipboard');
     }
   };
   
@@ -120,6 +167,7 @@ export default function ReportPage() {
           concerns: concerns.length,
           failures: failures.length,
           issues: issueData,
+          aiHistory: globalAiHistory,
         }),
       });
       
@@ -138,7 +186,6 @@ export default function ReportPage() {
     return new Date(timestamp).toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
-      year: 'numeric',
       hour: 'numeric',
       minute: '2-digit',
     });
@@ -153,18 +200,18 @@ export default function ReportPage() {
             variant="ghost" 
             size="icon"
             onClick={() => router.push('/')}
-            className="touch-target"
+            className="h-10 w-10"
           >
-            <Home className="w-5 h-5" />
+            <ChevronLeft className="w-5 h-5" />
           </Button>
           
-          <h1 className="font-semibold">Inspection Report</h1>
+          <h1 className="font-semibold text-sm">Report</h1>
           
           <Button 
             variant="ghost" 
             size="icon"
             onClick={handleShare}
-            className="touch-target"
+            className="h-10 w-10"
           >
             <Share2 className="w-5 h-5" />
           </Button>
@@ -174,74 +221,54 @@ export default function ReportPage() {
       <ScrollArea className="flex-1">
         <div className="px-4 py-6 space-y-6">
           {/* Header Info */}
-          <div className="bg-card border rounded-xl p-4">
-            <h2 className="text-lg font-semibold mb-1">2026 Brinkley G3970</h2>
-            {vin && <p className="text-sm text-muted-foreground font-mono">{vin}</p>}
+          <div className="border rounded-lg p-4">
+            <h2 className="font-semibold mb-3">2026 Brinkley G3970</h2>
             
-            <div className="grid grid-cols-2 gap-3 mt-4 text-sm">
+            <div className="grid grid-cols-2 gap-3 text-sm">
               <div>
                 <span className="text-muted-foreground">Inspector</span>
-                <p className="font-medium">{inspectorName || 'Unknown'}</p>
+                <p>{inspectorName || 'Unknown'}</p>
               </div>
-              {dealershipName && (
-                <div>
-                  <span className="text-muted-foreground">Dealership</span>
-                  <p className="font-medium">{dealershipName}</p>
-                </div>
-              )}
+              <div>
+                <span className="text-muted-foreground">Dealer</span>
+                <p>{dealershipName || '-'}</p>
+              </div>
               {startedAt && (
-                <div>
-                  <span className="text-muted-foreground">Started</span>
-                  <p className="font-medium">{formatDate(startedAt)}</p>
-                </div>
-              )}
-              {completedAt && (
-                <div>
-                  <span className="text-muted-foreground">Completed</span>
-                  <p className="font-medium">{formatDate(completedAt)}</p>
+                <div className="col-span-2">
+                  <span className="text-muted-foreground">Date</span>
+                  <p>{formatDate(startedAt)}</p>
                 </div>
               )}
             </div>
           </div>
           
           {/* Summary Stats */}
-          <div className="grid grid-cols-3 gap-3">
-            <div className="bg-success/10 border border-success/30 rounded-xl p-4 text-center">
-              <div className="flex justify-center mb-2">
-                <Check className="w-6 h-6 text-success" />
-              </div>
-              <p className="text-2xl font-bold text-success">{goods.length}</p>
+          <div className="grid grid-cols-3 gap-3 text-center">
+            <div className="border rounded-lg p-3">
+              <p className="text-2xl font-semibold">{goods.length}</p>
               <p className="text-xs text-muted-foreground">Good</p>
             </div>
-            
-            <div className="bg-warning/10 border border-warning/30 rounded-xl p-4 text-center">
-              <div className="flex justify-center mb-2">
-                <AlertTriangle className="w-6 h-6 text-warning-foreground" />
-              </div>
-              <p className="text-2xl font-bold text-warning-foreground">{concerns.length}</p>
+            <div className="border rounded-lg p-3">
+              <p className="text-2xl font-semibold">{concerns.length}</p>
               <p className="text-xs text-muted-foreground">Concerns</p>
             </div>
-            
-            <div className="bg-destructive/10 border border-destructive/30 rounded-xl p-4 text-center">
-              <div className="flex justify-center mb-2">
-                <X className="w-6 h-6 text-destructive" />
-              </div>
-              <p className="text-2xl font-bold text-destructive">{failures.length}</p>
+            <div className="border rounded-lg p-3">
+              <p className="text-2xl font-semibold">{failures.length}</p>
               <p className="text-xs text-muted-foreground">Failures</p>
             </div>
           </div>
           
-          {/* Generate Summary Button */}
+          {/* Generate Summary */}
           {(concerns.length > 0 || failures.length > 0) && !generatedSummary && (
             <Button
               onClick={generateSummary}
               disabled={isGenerating}
-              className="w-full h-12 touch-target"
+              className="w-full h-12"
             >
               {isGenerating ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Generating Summary...
+                  Generating...
                 </>
               ) : (
                 <>
@@ -254,124 +281,91 @@ export default function ReportPage() {
           
           {/* Generated Summary */}
           {generatedSummary && (
-            <div className="bg-card border rounded-xl p-4">
-              <h3 className="font-semibold mb-2 flex items-center gap-2">
-                <FileText className="w-4 h-4" />
-                Summary for Dealer
-              </h3>
-              <div className="text-sm whitespace-pre-wrap leading-relaxed">
-                {generatedSummary}
+            <div className="border rounded-lg p-4">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="font-semibold text-sm">Dealer Summary</h3>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navigator.clipboard.writeText(generatedSummary)}
+                >
+                  Copy
+                </Button>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-3"
-                onClick={() => {
-                  navigator.clipboard.writeText(generatedSummary);
-                  alert('Summary copied to clipboard');
-                }}
-              >
-                Copy to Clipboard
-              </Button>
+              {renderMarkdown(generatedSummary)}
             </div>
           )}
           
           {/* Results by Zone */}
           <div className="space-y-3">
-            <h3 className="font-semibold">Detailed Results</h3>
+            <h3 className="font-semibold text-sm">Detailed Results</h3>
             
             {resultsByZone.map(({ zone, results: zoneResults, hasConcerns, hasFailures }) => (
-              <div key={zone.id} className="border rounded-xl overflow-hidden">
+              <div key={zone.id} className="border rounded-lg overflow-hidden">
                 <button
                   onClick={() => toggleZone(zone.id)}
-                  className="w-full flex items-center justify-between p-4 text-left touch-target"
+                  className="w-full flex items-center justify-between p-3 text-left"
                 >
-                  <div className="flex items-center gap-3">
-                    <span className="font-medium">{zone.shortName}</span>
-                    <span className="text-sm text-muted-foreground">
-                      {zoneResults.length} items
-                    </span>
-                    {hasFailures && (
-                      <span className="w-2 h-2 rounded-full bg-destructive" />
-                    )}
-                    {hasConcerns && !hasFailures && (
-                      <span className="w-2 h-2 rounded-full bg-warning" />
-                    )}
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium">{zone.name}</span>
+                    {hasFailures && <X className="w-3 h-3" />}
+                    {hasConcerns && !hasFailures && <AlertTriangle className="w-3 h-3" />}
                   </div>
                   {expandedZones.has(zone.id) ? (
-                    <ChevronUp className="w-5 h-5 text-muted-foreground" />
+                    <ChevronUp className="w-4 h-4 text-muted-foreground" />
                   ) : (
-                    <ChevronDown className="w-5 h-5 text-muted-foreground" />
+                    <ChevronDown className="w-4 h-4 text-muted-foreground" />
                   )}
                 </button>
                 
                 {expandedZones.has(zone.id) && (
                   <div className="border-t divide-y">
-                    {zoneResults.map(({ item, result, itemMedia, aiHistory }) => (
-                      <div key={item.id} className="p-4">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex-1">
-                            <p className="font-medium text-sm">{item.title}</p>
+                    {zoneResults.map(({ item, result, itemMedia }) => (
+                      <div key={item.id} className="p-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium">{item.title}</p>
                             {result?.notes && (
-                              <p className="text-sm text-muted-foreground mt-1 whitespace-pre-wrap">
+                              <p className="text-xs text-muted-foreground mt-1">
                                 {result.notes}
                               </p>
                             )}
                           </div>
                           <div className={cn(
-                            "w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0",
-                            result?.status === 'good' && "bg-success/20",
+                            "w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0",
+                            result?.status === 'good' && "bg-muted",
                             result?.status === 'concern' && "bg-warning/20",
                             result?.status === 'fail' && "bg-destructive/20"
                           )}>
-                            {result?.status === 'good' && <Check className="w-4 h-4 text-success" />}
-                            {result?.status === 'concern' && <AlertTriangle className="w-4 h-4 text-warning-foreground" />}
-                            {result?.status === 'fail' && <X className="w-4 h-4 text-destructive" />}
+                            {result?.status === 'good' && <Check className="w-3 h-3" />}
+                            {result?.status === 'concern' && <AlertTriangle className="w-3 h-3" />}
+                            {result?.status === 'fail' && <X className="w-3 h-3" />}
                           </div>
                         </div>
                         
-                        {/* Media indicators */}
-                        {(itemMedia.length > 0 || aiHistory.length > 0) && (
-                          <div className="flex gap-2 mt-2">
-                            {itemMedia.filter(m => m.type === 'photo').length > 0 && (
-                              <span className="text-xs flex items-center gap-1 text-muted-foreground">
-                                <Camera className="w-3 h-3" />
-                                {itemMedia.filter(m => m.type === 'photo').length}
-                              </span>
-                            )}
-                            {itemMedia.filter(m => m.type === 'video').length > 0 && (
-                              <span className="text-xs flex items-center gap-1 text-muted-foreground">
-                                <Video className="w-3 h-3" />
-                                {itemMedia.filter(m => m.type === 'video').length}
-                              </span>
-                            )}
-                            {itemMedia.filter(m => m.type === 'voice').length > 0 && (
-                              <span className="text-xs flex items-center gap-1 text-muted-foreground">
-                                <Mic className="w-3 h-3" />
-                                {itemMedia.filter(m => m.type === 'voice').length}
-                              </span>
-                            )}
-                            {aiHistory.length > 0 && (
-                              <span className="text-xs flex items-center gap-1 text-muted-foreground">
-                                <MessageCircle className="w-3 h-3" />
-                                AI
-                              </span>
-                            )}
-                          </div>
-                        )}
-                        
-                        {/* Media gallery */}
+                        {/* Photos */}
                         {itemMedia.filter(m => m.type === 'photo').length > 0 && (
-                          <div className="flex gap-2 mt-3 overflow-x-auto">
+                          <div className="flex gap-2 mt-2 overflow-x-auto">
                             {itemMedia.filter(m => m.type === 'photo').map(m => (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img 
                                 key={m.id}
                                 src={m.dataUrl} 
-                                alt="Inspection photo"
-                                className="w-20 h-20 rounded-lg object-cover flex-shrink-0"
+                                alt=""
+                                className="w-16 h-16 rounded object-cover flex-shrink-0"
                               />
                             ))}
+                          </div>
+                        )}
+                        
+                        {itemMedia.length > 0 && itemMedia.some(m => m.type !== 'photo') && (
+                          <div className="flex gap-2 mt-2 text-xs text-muted-foreground">
+                            {itemMedia.filter(m => m.type === 'photo').length > 0 && (
+                              <span className="flex items-center gap-1">
+                                <Camera className="w-3 h-3" />
+                                {itemMedia.filter(m => m.type === 'photo').length}
+                              </span>
+                            )}
                           </div>
                         )}
                       </div>
@@ -387,16 +381,15 @@ export default function ReportPage() {
             <Button
               variant="outline"
               onClick={() => router.push('/inspect')}
-              className="flex-1 h-12 touch-target"
+              className="flex-1 h-12"
             >
-              Continue Inspecting
+              Continue
             </Button>
             <Button
               onClick={handleShare}
-              className="flex-1 h-12 touch-target"
+              className="flex-1 h-12"
             >
-              <Share2 className="w-4 h-4 mr-2" />
-              Share Report
+              Share
             </Button>
           </div>
         </div>

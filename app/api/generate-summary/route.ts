@@ -7,18 +7,24 @@ interface IssueData {
   notes: string;
 }
 
+interface AiMessage {
+  role: 'user' | 'assistant';
+  content: string;
+  itemTitle?: string;
+}
+
 export async function POST(req: Request) {
   try {
     const { 
       inspectorName, 
       dealershipName, 
-      vin,
       startedAt,
       completedAt,
       totalChecked,
       concerns,
       failures,
-      issues 
+      issues,
+      aiHistory 
     } = await req.json();
     
     const startDate = startedAt ? new Date(startedAt).toLocaleDateString() : 'Unknown';
@@ -30,39 +36,46 @@ export async function POST(req: Request) {
       `${idx + 1}. [${issue.status.toUpperCase()}] ${issue.zone} - ${issue.item}${issue.notes ? `\n   Notes: ${issue.notes}` : ''}`
     ).join('\n\n');
 
-    const prompt = `Generate a professional, dealer-ready summary letter for an RV inspection. This will be shared with the dealership and potentially Brinkley RV for warranty claims.
+    // Extract relevant AI conversation context
+    const aiContext = aiHistory && aiHistory.length > 0
+      ? aiHistory
+          .filter((msg: AiMessage) => msg.role === 'assistant')
+          .slice(-10)
+          .map((msg: AiMessage) => `[${msg.itemTitle || 'General'}]: ${msg.content.slice(0, 500)}`)
+          .join('\n\n')
+      : '';
 
-INSPECTION DETAILS:
+    const prompt = `Generate a professional summary for an RV pre-delivery inspection. This will be shared with the dealership (${dealershipName}) for resolution.
+
+## INSPECTION DETAILS
 - Unit: 2026 Brinkley G3970 Fifth Wheel
-- VIN: ${vin || 'Not provided'}
 - Inspector: ${inspectorName}
-- Dealership: ${dealershipName || 'Not specified'}
+- Dealership: ${dealershipName}
 - Date: ${startDate}
 - Duration: ${duration}
 - Items Inspected: ${totalChecked}
-- Concerns Found: ${concerns}
-- Failures Found: ${failures}
+- Concerns: ${concerns}
+- Failures: ${failures}
 
-ISSUES IDENTIFIED:
+## ISSUES IDENTIFIED
 ${issuesList}
 
-Please generate a professional summary that:
-1. Opens with a formal greeting and inspection overview
-2. Lists each issue clearly with:
-   - Location/system affected
-   - Nature of the issue
-   - Severity (concern vs failure)
-   - Any notes from the inspector
-3. Provides recommended actions for the dealer
-4. Includes a closing that references warranty expectations
-5. Maintains a professional but firm tone appropriate for warranty documentation
+${aiContext ? `## AI ASSISTANT NOTES\nThe following guidance was provided during the inspection:\n${aiContext}` : ''}
 
-Format the output as plain text ready to be copied and shared. Do not use markdown formatting.`;
+## INSTRUCTIONS
+Write a professional, concise summary that:
+1. States the inspection purpose and date
+2. Lists each issue with location and description
+3. Differentiates between concerns (monitor) and failures (require repair)
+4. Requests resolution timeline
+5. References Brinkley warranty as applicable
+
+Keep tone professional and factual. Use markdown formatting with headers and bullet points.`;
 
     const result = await generateText({
       model: 'anthropic/claude-sonnet-4-20250514',
       prompt,
-      maxOutputTokens: 2000,
+      maxOutputTokens: 1500,
     });
 
     return Response.json({ summary: result.text });
