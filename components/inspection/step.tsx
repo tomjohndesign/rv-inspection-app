@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useInspectionStore } from '@/lib/inspection-store';
+import { useSwipeBack, useNativeBack } from '@/hooks/use-native-navigation';
 import type { InspectionZone, InspectionItem, InspectionStatus, InspectionStep as StepType } from '@/lib/inspection-data';
 import { cn } from '@/lib/utils';
 import { 
@@ -31,6 +32,7 @@ interface InspectionStepProps {
 
 export function InspectionStep({ zone, item, itemIndex, totalItems }: InspectionStepProps) {
   const router = useRouter();
+  const goBack = useNativeBack('/');
   const { 
     currentStepIndex,
     stepResults,
@@ -126,9 +128,15 @@ export function InspectionStep({ zone, item, itemIndex, totalItems }: Inspection
   };
   
   const handlePrev = () => {
-    if (isFirstStep && isFirstItem) return;
+    if (isFirstStep && isFirstItem) {
+      goBack();
+      return;
+    }
     prevStep();
   };
+  
+  // Enable swipe from left edge to go back (only on first step of first item)
+  useSwipeBack(goBack, isFirstStep && isFirstItem);
   
   const openCapture = (type: 'photo' | 'video') => {
     setCaptureType(type);
@@ -161,7 +169,7 @@ export function InspectionStep({ zone, item, itemIndex, totalItems }: Inspection
             </div>
           </div>
           
-          {/* Step Progress Bar */}
+          {/* Step Progress Bar - tappable with 44px touch targets */}
           <div className="mt-2 flex gap-1">
             {steps.map((_, idx) => {
               const key = getStepKey(item.id, idx);
@@ -172,15 +180,20 @@ export function InspectionStep({ zone, item, itemIndex, totalItems }: Inspection
                 <button
                   key={idx}
                   onClick={() => setCurrentItem(itemIndex, idx)}
-                  className={cn(
-                    "flex-1 h-1.5 rounded-full transition-colors",
-                    idx === currentStepIndex && "ring-2 ring-foreground ring-offset-1 ring-offset-background",
-                    status === 'pending' && "bg-muted",
-                    status === 'good' && "bg-green-500",
-                    status === 'concern' && "bg-amber-500",
-                    status === 'fail' && "bg-red-500"
-                  )}
-                />
+                  className="flex-1 py-3 flex items-center justify-center"
+                  aria-label={`Go to step ${idx + 1}`}
+                >
+                  <div 
+                    className={cn(
+                      "w-full h-1.5 rounded-full transition-colors",
+                      idx === currentStepIndex && "ring-2 ring-foreground ring-offset-1 ring-offset-background",
+                      status === 'pending' && "bg-muted",
+                      status === 'good' && "bg-green-500",
+                      status === 'concern' && "bg-amber-500",
+                      status === 'fail' && "bg-red-500"
+                    )}
+                  />
+                </button>
               );
             })}
           </div>
@@ -409,11 +422,8 @@ export function InspectionStep({ zone, item, itemIndex, totalItems }: Inspection
         <div className="flex gap-2">
           <button
             onClick={handlePrev}
-            disabled={isFirstStep && isFirstItem}
-            className={cn(
-              "h-12 px-4 rounded-lg border flex items-center justify-center active:bg-muted",
-              isFirstStep && isFirstItem && "opacity-30"
-            )}
+            className="h-12 px-4 rounded-lg border flex items-center justify-center active:bg-muted"
+            aria-label={isFirstStep && isFirstItem ? "Go back" : "Previous step"}
           >
             <ChevronLeft className="w-5 h-5" />
           </button>

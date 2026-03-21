@@ -2,7 +2,6 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { useInspectionStore } from '@/lib/inspection-store';
-import { Button } from '@/components/ui/button';
 import { X, Camera, Video, Mic, Square, RotateCcw, Pencil } from 'lucide-react';
 import { ImageAnnotator } from './image-annotator';
 import { useSwipeBack } from '@/hooks/use-native-navigation';
@@ -15,7 +14,7 @@ interface MediaCaptureProps {
 }
 
 export function MediaCapture({ itemId, stepIndex, type, onClose }: MediaCaptureProps) {
-  const { addStepMedia, stepMedia, getStepKey, updateMediaAnnotation } = useInspectionStore();
+  const { addStepMedia, stepMedia, getStepKey } = useInspectionStore();
   const stepKey = getStepKey(itemId, stepIndex);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -33,7 +32,8 @@ export function MediaCapture({ itemId, stepIndex, type, onClose }: MediaCaptureP
   const [error, setError] = useState<string | null>(null);
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [showAnnotator, setShowAnnotator] = useState(false);
-  const [savedMediaId, setSavedMediaId] = useState<string | null>(null);
+  const [annotatingMediaId, setAnnotatingMediaId] = useState<string | null>(null);
+  const [annotatingImageUrl, setAnnotatingImageUrl] = useState<string | null>(null);
   
   const currentMedia = stepMedia[stepKey] || [];
   const photos = currentMedia.filter(m => m.type === 'photo');
@@ -186,14 +186,31 @@ export function MediaCapture({ itemId, stepIndex, type, onClose }: MediaCaptureP
     setFacingMode(prev => prev === 'environment' ? 'user' : 'environment');
   };
   
-  const saveMedia = () => {
+  const saveAndAnnotate = () => {
     if (type === 'photo' && capturedImage) {
-      // Generate ID before adding
-      const mediaId = `media-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+      // Save photo first
       addStepMedia(itemId, stepIndex, { type: 'photo', dataUrl: capturedImage });
-      setSavedMediaId(mediaId);
-      // Ask if they want to annotate
-      setShowAnnotator(true);
+      
+      // Get the newly added media (will be last in the array after save)
+      // Use a timeout to ensure state is updated
+      setTimeout(() => {
+        const updated = useInspectionStore.getState().stepMedia[stepKey] || [];
+        const newest = updated[updated.length - 1];
+        if (newest) {
+          setAnnotatingMediaId(newest.id);
+          setAnnotatingImageUrl(newest.dataUrl);
+          setShowAnnotator(true);
+        } else {
+          onClose();
+        }
+      }, 50);
+    }
+  };
+  
+  const saveWithoutAnnotate = () => {
+    if (type === 'photo' && capturedImage) {
+      addStepMedia(itemId, stepIndex, { type: 'photo', dataUrl: capturedImage });
+      onClose();
     } else if ((type === 'video' || type === 'voice') && recordedBlob) {
       const reader = new FileReader();
       reader.onloadend = () => {
@@ -207,65 +224,56 @@ export function MediaCapture({ itemId, stepIndex, type, onClose }: MediaCaptureP
     }
   };
   
-  const saveWithoutAnnotate = () => {
-    if (type === 'photo' && capturedImage) {
-      addStepMedia(itemId, stepIndex, { type: 'photo', dataUrl: capturedImage });
-    }
-    onClose();
-  };
-  
-  const openAnnotator = (mediaId: string) => {
-    setSavedMediaId(mediaId);
+  const openAnnotator = (mediaId: string, imageUrl: string) => {
+    setAnnotatingMediaId(mediaId);
+    setAnnotatingImageUrl(imageUrl);
     setShowAnnotator(true);
   };
   
-  if (showAnnotator && savedMediaId) {
-    const mediaItem = media[itemId]?.find(m => m.id === savedMediaId);
-    if (mediaItem) {
-      return (
-        <ImageAnnotator
-          itemId={itemId}
-          mediaId={savedMediaId}
-          imageUrl={mediaItem.dataUrl}
-          onClose={onClose}
-        />
-      );
-    }
+  // Annotator view
+  if (showAnnotator && annotatingMediaId && annotatingImageUrl) {
+    return (
+      <ImageAnnotator
+        itemId={itemId}
+        stepIndex={stepIndex}
+        mediaId={annotatingMediaId}
+        imageUrl={annotatingImageUrl}
+        onClose={onClose}
+      />
+    );
   }
   
   // Gallery mode for existing photos
   if (mode === 'gallery' && type === 'photo') {
     return (
       <div className="fixed inset-0 z-50 bg-background flex flex-col">
-        <div className="flex items-center justify-between p-4 pt-safe border-b">
-          <Button 
-            variant="ghost" 
-            size="icon"
+        <div className="flex items-center justify-between px-2 py-2 pt-safe border-b">
+          <button 
             onClick={onClose}
-            className="h-10 w-10"
+            className="h-11 w-11 flex items-center justify-center rounded-lg active:bg-muted"
+            aria-label="Close"
           >
-            <X className="w-5 h-5" />
-          </Button>
+            <X className="w-6 h-6" />
+          </button>
           
-          <span className="text-sm font-medium">Photos ({photos.length})</span>
+          <span className="font-medium">Photos ({photos.length})</span>
           
-          <Button 
-            variant="ghost" 
-            size="icon"
+          <button 
             onClick={startCamera}
-            className="h-10 w-10"
+            className="h-11 w-11 flex items-center justify-center rounded-lg active:bg-muted"
+            aria-label="Take new photo"
           >
-            <Camera className="w-5 h-5" />
-          </Button>
+            <Camera className="w-6 h-6" />
+          </button>
         </div>
         
-        <div className="flex-1 overflow-auto p-4">
+        <div className="flex-1 overflow-auto native-scroll p-4">
           <div className="grid grid-cols-2 gap-3">
             {photos.map((photo) => (
               <button
                 key={photo.id}
-                onClick={() => openAnnotator(photo.id)}
-                className="aspect-square rounded-lg overflow-hidden border relative"
+                onClick={() => openAnnotator(photo.id, photo.dataUrl)}
+                className="aspect-square rounded-lg overflow-hidden border relative active:opacity-80"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img 
@@ -273,8 +281,8 @@ export function MediaCapture({ itemId, stepIndex, type, onClose }: MediaCaptureP
                   alt="" 
                   className="w-full h-full object-cover"
                 />
-                <div className="absolute bottom-2 right-2 bg-black/50 rounded-full p-1.5">
-                  <Pencil className="w-3 h-3 text-white" />
+                <div className="absolute bottom-2 right-2 bg-black/50 rounded-full p-2">
+                  <Pencil className="w-4 h-4 text-white" />
                 </div>
               </button>
             ))}
@@ -283,10 +291,13 @@ export function MediaCapture({ itemId, stepIndex, type, onClose }: MediaCaptureP
           {photos.length === 0 && (
             <div className="flex flex-col items-center justify-center h-full text-center">
               <p className="text-muted-foreground text-sm mb-4">No photos yet</p>
-              <Button onClick={startCamera}>
-                <Camera className="w-4 h-4 mr-2" />
+              <button 
+                onClick={startCamera}
+                className="h-12 px-6 rounded-lg bg-foreground text-background font-medium flex items-center gap-2"
+              >
+                <Camera className="w-5 h-5" />
                 Take Photo
-              </Button>
+              </button>
             </div>
           )}
         </div>
@@ -297,29 +308,27 @@ export function MediaCapture({ itemId, stepIndex, type, onClose }: MediaCaptureP
   return (
     <div className="fixed inset-0 z-50 bg-black flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between p-4 pt-safe">
-        <Button 
-          variant="ghost" 
-          size="icon"
+      <div className="flex items-center justify-between px-2 py-2 pt-safe">
+        <button 
           onClick={onClose}
-          className="text-white h-10 w-10"
+          className="h-11 w-11 flex items-center justify-center rounded-lg text-white active:bg-white/20"
+          aria-label="Close"
         >
-          <X className="w-5 h-5" />
-        </Button>
+          <X className="w-6 h-6" />
+        </button>
         
-        <span className="text-white text-sm font-medium capitalize">{type}</span>
+        <span className="text-white font-medium capitalize">{type}</span>
         
         {(type === 'photo' || type === 'video') && !capturedImage && !recordedBlob && (
-          <Button 
-            variant="ghost" 
-            size="icon"
+          <button 
             onClick={switchCamera}
-            className="text-white h-10 w-10"
+            className="h-11 w-11 flex items-center justify-center rounded-lg text-white active:bg-white/20"
+            aria-label="Switch camera"
           >
-            <RotateCcw className="w-5 h-5" />
-          </Button>
+            <RotateCcw className="w-6 h-6" />
+          </button>
         )}
-        {(capturedImage || recordedBlob || type === 'voice') && <div className="w-10" />}
+        {(capturedImage || recordedBlob || type === 'voice') && <div className="w-11" />}
       </div>
       
       {/* Error */}
@@ -384,8 +393,8 @@ export function MediaCapture({ itemId, stepIndex, type, onClose }: MediaCaptureP
             {type === 'photo' && (
               <button
                 onClick={capturePhoto}
-                className="w-18 h-18 rounded-full bg-white flex items-center justify-center active:scale-95 transition-transform"
-                style={{ width: 72, height: 72 }}
+                className="w-[72px] h-[72px] rounded-full bg-white flex items-center justify-center active:scale-95 transition-transform"
+                aria-label="Take photo"
               >
                 <div className="w-16 h-16 rounded-full border-4 border-black" />
               </button>
@@ -393,10 +402,8 @@ export function MediaCapture({ itemId, stepIndex, type, onClose }: MediaCaptureP
             {type === 'video' && (
               <button
                 onClick={isRecording ? stopRecording : startVideoRecording}
-                className={`w-18 h-18 rounded-full flex items-center justify-center active:scale-95 transition-transform ${
-                  isRecording ? 'bg-white' : 'bg-white'
-                }`}
-                style={{ width: 72, height: 72 }}
+                className="w-[72px] h-[72px] rounded-full bg-white flex items-center justify-center active:scale-95 transition-transform"
+                aria-label={isRecording ? 'Stop recording' : 'Start recording'}
               >
                 {isRecording ? (
                   <Square className="w-8 h-8 text-red-500" fill="currentColor" />
@@ -408,8 +415,8 @@ export function MediaCapture({ itemId, stepIndex, type, onClose }: MediaCaptureP
             {type === 'voice' && isRecording && (
               <button
                 onClick={stopRecording}
-                className="w-18 h-18 rounded-full bg-white flex items-center justify-center active:scale-95 transition-transform"
-                style={{ width: 72, height: 72 }}
+                className="w-[72px] h-[72px] rounded-full bg-white flex items-center justify-center active:scale-95 transition-transform"
+                aria-label="Stop recording"
               >
                 <Square className="w-8 h-8 text-black" fill="currentColor" />
               </button>
@@ -420,37 +427,35 @@ export function MediaCapture({ itemId, stepIndex, type, onClose }: MediaCaptureP
         {/* Review state */}
         {(capturedImage || recordedBlob) && (
           <div className="flex gap-3">
-            <Button
-              variant="outline"
+            <button
               onClick={retake}
-              className="flex-1 h-12 text-white border-white/30 bg-transparent hover:bg-white/10"
+              className="flex-1 h-12 rounded-lg border border-white/30 text-white font-medium active:bg-white/10"
             >
               Retake
-            </Button>
+            </button>
             {type === 'photo' ? (
               <>
-                <Button
-                  variant="outline"
+                <button
                   onClick={saveWithoutAnnotate}
-                  className="flex-1 h-12 text-white border-white/30 bg-transparent hover:bg-white/10"
+                  className="flex-1 h-12 rounded-lg border border-white/30 text-white font-medium active:bg-white/10"
                 >
                   Save
-                </Button>
-                <Button
-                  onClick={saveMedia}
-                  className="flex-1 h-12 bg-white text-black hover:bg-white/90"
+                </button>
+                <button
+                  onClick={saveAndAnnotate}
+                  className="flex-1 h-12 rounded-lg bg-white text-black font-medium flex items-center justify-center gap-2 active:bg-white/90"
                 >
-                  <Pencil className="w-4 h-4 mr-2" />
+                  <Pencil className="w-5 h-5" />
                   Annotate
-                </Button>
+                </button>
               </>
             ) : (
-              <Button
-                onClick={saveMedia}
-                className="flex-1 h-12 bg-white text-black hover:bg-white/90"
+              <button
+                onClick={saveWithoutAnnotate}
+                className="flex-1 h-12 rounded-lg bg-white text-black font-medium active:bg-white/90"
               >
                 Save
-              </Button>
+              </button>
             )}
           </div>
         )}
