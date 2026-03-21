@@ -9,11 +9,13 @@ import { useSwipeBack } from '@/hooks/use-native-navigation';
 
 interface NotesInputProps {
   itemId: string;
+  stepIndex: number;
   onClose: () => void;
 }
 
-export function NotesInput({ itemId, onClose }: NotesInputProps) {
-  const { results, addItemNote } = useInspectionStore();
+export function NotesInput({ itemId, stepIndex, onClose }: NotesInputProps) {
+  const { stepNotes, addStepNote, getStepKey } = useInspectionStore();
+  const stepKey = getStepKey(itemId, stepIndex);
   const [note, setNote] = useState('');
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
@@ -22,7 +24,7 @@ export function NotesInput({ itemId, onClose }: NotesInputProps) {
   // Enable swipe from left edge to close
   useSwipeBack(onClose);
   
-  const currentNotes = results[itemId]?.notes || '';
+  const currentNotes = stepNotes[stepKey] || '';
   
   useEffect(() => {
     textareaRef.current?.focus();
@@ -88,7 +90,7 @@ export function NotesInput({ itemId, onClose }: NotesInputProps) {
   
   const handleSave = () => {
     if (note.trim()) {
-      addItemNote(itemId, note.trim());
+      addStepNote(itemId, stepIndex, note.trim());
     }
     onClose();
   };

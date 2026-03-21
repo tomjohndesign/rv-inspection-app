@@ -9,12 +9,14 @@ import { useSwipeBack } from '@/hooks/use-native-navigation';
 
 interface MediaCaptureProps {
   itemId: string;
+  stepIndex: number;
   type: 'photo' | 'video' | 'voice';
   onClose: () => void;
 }
 
-export function MediaCapture({ itemId, type, onClose }: MediaCaptureProps) {
-  const { addMedia, media } = useInspectionStore();
+export function MediaCapture({ itemId, stepIndex, type, onClose }: MediaCaptureProps) {
+  const { addStepMedia, stepMedia, getStepKey, updateMediaAnnotation } = useInspectionStore();
+  const stepKey = getStepKey(itemId, stepIndex);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -33,8 +35,8 @@ export function MediaCapture({ itemId, type, onClose }: MediaCaptureProps) {
   const [showAnnotator, setShowAnnotator] = useState(false);
   const [savedMediaId, setSavedMediaId] = useState<string | null>(null);
   
-  const itemMedia = media[itemId] || [];
-  const photos = itemMedia.filter(m => m.type === 'photo');
+  const currentMedia = stepMedia[stepKey] || [];
+  const photos = currentMedia.filter(m => m.type === 'photo');
   
   useEffect(() => {
     // If we have photos and type is photo, show gallery first
@@ -188,14 +190,14 @@ export function MediaCapture({ itemId, type, onClose }: MediaCaptureProps) {
     if (type === 'photo' && capturedImage) {
       // Generate ID before adding
       const mediaId = `media-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-      addMedia(itemId, { type: 'photo', dataUrl: capturedImage });
+      addStepMedia(itemId, stepIndex, { type: 'photo', dataUrl: capturedImage });
       setSavedMediaId(mediaId);
       // Ask if they want to annotate
       setShowAnnotator(true);
     } else if ((type === 'video' || type === 'voice') && recordedBlob) {
       const reader = new FileReader();
       reader.onloadend = () => {
-        addMedia(itemId, { 
+        addStepMedia(itemId, stepIndex, { 
           type, 
           dataUrl: reader.result as string 
         });
@@ -207,7 +209,7 @@ export function MediaCapture({ itemId, type, onClose }: MediaCaptureProps) {
   
   const saveWithoutAnnotate = () => {
     if (type === 'photo' && capturedImage) {
-      addMedia(itemId, { type: 'photo', dataUrl: capturedImage });
+      addStepMedia(itemId, stepIndex, { type: 'photo', dataUrl: capturedImage });
     }
     onClose();
   };

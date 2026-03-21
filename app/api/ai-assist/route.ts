@@ -13,19 +13,15 @@ export async function POST(req: Request) {
     
     const systemPrompt = `You are an expert RV inspector assistant helping evaluate a 2026 Brinkley G3970 fifth wheel for Tom Johnson at ANL RV Sales.
 
-## Current Inspection Item
+## Current Inspection
 - Zone: ${context.zone.name}
 - Item: ${context.item.title}
-- Description: ${context.item.description}
+- Current Step: ${context.stepIndex + 1} of ${context.item.steps?.length || 1}
+- Step Instruction: ${context.stepInstruction}
+${context.stepExpectedResult ? `- Expected Result: ${context.stepExpectedResult}` : ''}
 - Status: ${context.status || 'not yet rated'}
-- Notes: ${context.notes || 'none'}
 - Photos: ${context.hasPhotos || 0}
 - Videos: ${context.hasVideos || 0}
-
-## Inspection Checkpoints
-${(context.item.checkPoints || []).map((checkpoint: string, i: number) => 
-  `${i + 1}. ${checkpoint}`
-).join('\n')}
 
 ${context.item.knownIssue ? `## Known Issue Alert\n${context.item.knownIssue}` : ''}
 

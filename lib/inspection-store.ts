@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { InspectionStatus, InspectionResult } from './inspection-data';
+import type { InspectionStatus } from './inspection-data';
 
 interface MediaItem {
   id: string;
@@ -11,11 +11,17 @@ interface MediaItem {
   transcription?: string;
 }
 
+interface StepResult {
+  status: InspectionStatus;
+  notes?: string;
+  timestamp: number;
+}
+
 interface AiMessage {
   role: 'user' | 'assistant';
   content: string;
   itemId?: string;
-  itemTitle?: string;
+  stepIndex?: number;
   timestamp: number;
 }
 
@@ -28,34 +34,48 @@ interface InspectionState {
   dealershipName: string;
   vin: string;
   
-  // Current position
+  // Current position - now tracks both item and step within item
   currentItemIndex: number;
+  currentStepIndex: number;
   
-  // Results
-  results: Record<string, InspectionResult>;
-  media: Record<string, MediaItem[]>;
+  // Results at step level (itemId:stepIndex -> StepResult)
+  stepResults: Record<string, StepResult>;
   
-  // Global AI conversation history (persistent across all items)
+  // Media attached to specific steps (itemId:stepIndex -> MediaItem[])
+  stepMedia: Record<string, MediaItem[]>;
+  
+  // Notes at step level
+  stepNotes: Record<string, string>;
+  
+  // Global AI conversation history
   globalAiHistory: AiMessage[];
   
   // Actions
   startInspection: (inspector: string, dealership: string, vin: string) => void;
-  setCurrentItem: (index: number) => void;
-  nextItem: () => void;
-  prevItem: () => void;
   
-  setItemStatus: (itemId: string, status: InspectionStatus) => void;
-  addItemNote: (itemId: string, note: string) => void;
-  addMedia: (itemId: string, media: Omit<MediaItem, 'id' | 'timestamp'>) => void;
-  updateMediaAnnotation: (itemId: string, mediaId: string, annotations: string) => void;
-  removeMedia: (itemId: string, mediaId: string) => void;
+  // Navigation
+  setCurrentItem: (itemIndex: number, stepIndex?: number) => void;
+  nextStep: (totalStepsInItem: number) => boolean; // Returns true if moved to next item
+  prevStep: () => void;
+  goToItem: (itemIndex: number) => void;
   
-  addGlobalAiMessage: (role: 'user' | 'assistant', content: string, itemId?: string, itemTitle?: string) => void;
+  // Step-level actions
+  setStepStatus: (itemId: string, stepIndex: number, status: InspectionStatus) => void;
+  addStepNote: (itemId: string, stepIndex: number, note: string) => void;
+  addStepMedia: (itemId: string, stepIndex: number, media: Omit<MediaItem, 'id' | 'timestamp'>) => void;
+  updateMediaAnnotation: (key: string, mediaId: string, annotations: string) => void;
+  removeMedia: (key: string, mediaId: string) => void;
   
+  // AI
+  addGlobalAiMessage: (role: 'user' | 'assistant', content: string, itemId?: string, stepIndex?: number) => void;
+  
+  // Session
   completeInspection: () => void;
   resetInspection: () => void;
   
-  getProgress: () => { completed: number; total: number; good: number; concern: number; fail: number };
+  // Helpers
+  getStepKey: (itemId: string, stepIndex: number) => string;
+  getItemProgress: (itemId: string, totalSteps: number) => { completed: number; good: number; concern: number; fail: number };
 }
 
 export const useInspectionStore = create<InspectionState>()(
@@ -68,8 +88,10 @@ export const useInspectionStore = create<InspectionState>()(
       dealershipName: '',
       vin: '',
       currentItemIndex: 0,
-      results: {},
-      media: {},
+      currentStepIndex: 0,
+      stepResults: {},
+      stepMedia: {},
+      stepNotes: {},
       globalAiHistory: [],
       
       startInspection: (inspector, dealership, vin) => {
@@ -81,73 +103,92 @@ export const useInspectionStore = create<InspectionState>()(
           dealershipName: dealership,
           vin,
           currentItemIndex: 0,
-          results: {},
-          media: {},
+          currentStepIndex: 0,
+          stepResults: {},
+          stepMedia: {},
+          stepNotes: {},
           globalAiHistory: [],
         });
       },
       
-      setCurrentItem: (index) => set({ currentItemIndex: index }),
-      
-      nextItem: () => {
-        const { currentItemIndex } = get();
-        set({ currentItemIndex: currentItemIndex + 1 });
+      setCurrentItem: (itemIndex, stepIndex = 0) => {
+        set({ 
+          currentItemIndex: itemIndex,
+          currentStepIndex: stepIndex 
+        });
       },
       
-      prevItem: () => {
-        const { currentItemIndex } = get();
-        if (currentItemIndex > 0) {
-          set({ currentItemIndex: currentItemIndex - 1 });
+      nextStep: (totalStepsInItem) => {
+        const { currentStepIndex, currentItemIndex } = get();
+        
+        if (currentStepIndex < totalStepsInItem - 1) {
+          // More steps in current item
+          set({ currentStepIndex: currentStepIndex + 1 });
+          return false;
+        } else {
+          // Move to next item, reset step to 0
+          set({ 
+            currentItemIndex: currentItemIndex + 1,
+            currentStepIndex: 0 
+          });
+          return true;
         }
       },
       
-      setItemStatus: (itemId, status) => {
-        const { results } = get();
-        const existing = results[itemId] || {
-          itemId,
-          status: 'pending',
-          notes: '',
-          photos: [],
-          videos: [],
-          voiceNotes: [],
-          timestamp: Date.now(),
-        };
+      prevStep: () => {
+        const { currentStepIndex, currentItemIndex } = get();
+        
+        if (currentStepIndex > 0) {
+          set({ currentStepIndex: currentStepIndex - 1 });
+        } else if (currentItemIndex > 0) {
+          // Go to previous item - we'd need to know its step count
+          // For now just go to previous item step 0
+          set({ 
+            currentItemIndex: currentItemIndex - 1,
+            currentStepIndex: 0 
+          });
+        }
+      },
+      
+      goToItem: (itemIndex) => {
+        set({ 
+          currentItemIndex: itemIndex,
+          currentStepIndex: 0 
+        });
+      },
+      
+      getStepKey: (itemId, stepIndex) => `${itemId}:${stepIndex}`,
+      
+      setStepStatus: (itemId, stepIndex, status) => {
+        const key = `${itemId}:${stepIndex}`;
+        const { stepResults } = get();
         
         set({
-          results: {
-            ...results,
-            [itemId]: { ...existing, status, timestamp: Date.now() },
+          stepResults: {
+            ...stepResults,
+            [key]: { status, timestamp: Date.now() },
           },
         });
       },
       
-      addItemNote: (itemId, note) => {
-        const { results } = get();
-        const existing = results[itemId] || {
-          itemId,
-          status: 'pending' as InspectionStatus,
-          notes: '',
-          photos: [],
-          videos: [],
-          voiceNotes: [],
-          timestamp: Date.now(),
-        };
+      addStepNote: (itemId, stepIndex, note) => {
+        const key = `${itemId}:${stepIndex}`;
+        const { stepNotes } = get();
+        const existing = stepNotes[key] || '';
         
         set({
-          results: {
-            ...results,
-            [itemId]: {
-              ...existing,
-              notes: existing.notes ? `${existing.notes}\n${note}` : note,
-              timestamp: Date.now(),
-            },
+          stepNotes: {
+            ...stepNotes,
+            [key]: existing ? `${existing}\n${note}` : note,
           },
         });
       },
       
-      addMedia: (itemId, mediaData) => {
-        const { media } = get();
-        const existing = media[itemId] || [];
+      addStepMedia: (itemId, stepIndex, mediaData) => {
+        const key = `${itemId}:${stepIndex}`;
+        const { stepMedia } = get();
+        const existing = stepMedia[key] || [];
+        
         const newMedia: MediaItem = {
           ...mediaData,
           id: `media-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
@@ -155,46 +196,46 @@ export const useInspectionStore = create<InspectionState>()(
         };
         
         set({
-          media: {
-            ...media,
-            [itemId]: [...existing, newMedia],
+          stepMedia: {
+            ...stepMedia,
+            [key]: [...existing, newMedia],
           },
         });
       },
       
-      updateMediaAnnotation: (itemId, mediaId, annotations) => {
-        const { media } = get();
-        const existing = media[itemId] || [];
+      updateMediaAnnotation: (key, mediaId, annotations) => {
+        const { stepMedia } = get();
+        const existing = stepMedia[key] || [];
         
         set({
-          media: {
-            ...media,
-            [itemId]: existing.map(m =>
+          stepMedia: {
+            ...stepMedia,
+            [key]: existing.map(m =>
               m.id === mediaId ? { ...m, annotations } : m
             ),
           },
         });
       },
       
-      removeMedia: (itemId, mediaId) => {
-        const { media } = get();
-        const existing = media[itemId] || [];
+      removeMedia: (key, mediaId) => {
+        const { stepMedia } = get();
+        const existing = stepMedia[key] || [];
         
         set({
-          media: {
-            ...media,
-            [itemId]: existing.filter(m => m.id !== mediaId),
+          stepMedia: {
+            ...stepMedia,
+            [key]: existing.filter(m => m.id !== mediaId),
           },
         });
       },
       
-      addGlobalAiMessage: (role, content, itemId, itemTitle) => {
+      addGlobalAiMessage: (role, content, itemId, stepIndex) => {
         const { globalAiHistory } = get();
         
         set({
           globalAiHistory: [
             ...globalAiHistory,
-            { role, content, itemId, itemTitle, timestamp: Date.now() },
+            { role, content, itemId, stepIndex, timestamp: Date.now() },
           ],
         });
       },
@@ -212,22 +253,30 @@ export const useInspectionStore = create<InspectionState>()(
           dealershipName: '',
           vin: '',
           currentItemIndex: 0,
-          results: {},
-          media: {},
+          currentStepIndex: 0,
+          stepResults: {},
+          stepMedia: {},
+          stepNotes: {},
           globalAiHistory: [],
         });
       },
       
-      getProgress: () => {
-        const { results } = get();
-        const entries = Object.values(results);
-        return {
-          completed: entries.filter(r => r.status !== 'pending').length,
-          total: entries.length,
-          good: entries.filter(r => r.status === 'good').length,
-          concern: entries.filter(r => r.status === 'concern').length,
-          fail: entries.filter(r => r.status === 'fail').length,
-        };
+      getItemProgress: (itemId, totalSteps) => {
+        const { stepResults } = get();
+        let completed = 0, good = 0, concern = 0, fail = 0;
+        
+        for (let i = 0; i < totalSteps; i++) {
+          const key = `${itemId}:${i}`;
+          const result = stepResults[key];
+          if (result && result.status !== 'pending') {
+            completed++;
+            if (result.status === 'good') good++;
+            if (result.status === 'concern') concern++;
+            if (result.status === 'fail') fail++;
+          }
+        }
+        
+        return { completed, good, concern, fail };
       },
     }),
     {

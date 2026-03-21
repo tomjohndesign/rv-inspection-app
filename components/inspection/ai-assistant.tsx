@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { useInspectionStore } from '@/lib/inspection-store';
-import type { InspectionItem, InspectionZone } from '@/lib/inspection-data';
+import type { InspectionItem, InspectionZone, InspectionStep } from '@/lib/inspection-data';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { X, Send, Mic, MicOff, Loader2 } from 'lucide-react';
@@ -12,6 +12,8 @@ import { useSwipeBack } from '@/hooks/use-native-navigation';
 interface AiAssistantProps {
   item: InspectionItem;
   zone: InspectionZone;
+  stepIndex: number;
+  currentStep: InspectionStep;
   onClose: () => void;
 }
 
@@ -93,8 +95,9 @@ function renderMarkdown(text: string) {
   return <div className="space-y-1">{elements}</div>;
 }
 
-export function AiAssistant({ item, zone, onClose }: AiAssistantProps) {
-  const { globalAiHistory, addGlobalAiMessage, results, media } = useInspectionStore();
+export function AiAssistant({ item, zone, stepIndex, currentStep, onClose }: AiAssistantProps) {
+  const { globalAiHistory, addGlobalAiMessage, stepResults, stepMedia, getStepKey } = useInspectionStore();
+  const stepKey = getStepKey(item.id, stepIndex);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
@@ -105,8 +108,8 @@ export function AiAssistant({ item, zone, onClose }: AiAssistantProps) {
   // Enable swipe from left edge to close
   useSwipeBack(onClose);
   
-  const currentResult = results[item.id];
-  const itemMedia = media[item.id] || [];
+  const currentResult = stepResults[stepKey];
+  const currentMedia = stepMedia[stepKey] || [];
   
   useEffect(() => {
     if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
@@ -194,10 +197,12 @@ export function AiAssistant({ item, zone, onClose }: AiAssistantProps) {
               id: zone.id,
               name: zone.name,
             },
-            status: currentResult?.status,
-            notes: currentResult?.notes,
-            hasPhotos: itemMedia.filter(m => m.type === 'photo').length,
-            hasVideos: itemMedia.filter(m => m.type === 'video').length,
+          stepIndex,
+          stepInstruction: currentStep.instruction,
+          stepExpectedResult: currentStep.expectedResult,
+          status: currentResult?.status,
+          hasPhotos: currentMedia.filter(m => m.type === 'photo').length,
+          hasVideos: currentMedia.filter(m => m.type === 'video').length,
             conversationHistory: globalAiHistory,
           },
         }),

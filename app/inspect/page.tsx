@@ -10,7 +10,7 @@ import { FloorPlanMini } from '@/components/inspection/floor-plan-mini';
 
 export default function InspectPage() {
   const router = useRouter();
-  const { sessionId, currentItemIndex, results } = useInspectionStore();
+  const { sessionId, currentItemIndex } = useInspectionStore();
   
   const allItems = getAllItemsFlat();
   const totalItems = getTotalItemCount();
