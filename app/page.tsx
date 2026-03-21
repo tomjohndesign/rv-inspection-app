@@ -7,12 +7,16 @@ import { ClipboardCheck, ArrowRight, List } from 'lucide-react';
 
 export default function HomePage() {
   const router = useRouter();
-  const { startInspection, sessionId, startedAt, getProgress, results } = useInspectionStore();
+  const { startInspection, sessionId, startedAt, stepResults } = useInspectionStore();
   
   const hasActiveSession = sessionId && startedAt;
-  const progress = getProgress();
-  const completedItems = Object.keys(results).length;
   const totalItems = getTotalItemCount();
+  
+  // Calculate progress from stepResults
+  const allStepResults = Object.values(stepResults);
+  const completedSteps = allStepResults.filter(r => r.status !== 'pending').length;
+  const concernCount = allStepResults.filter(r => r.status === 'concern').length;
+  const failCount = allStepResults.filter(r => r.status === 'fail').length;
   
   const handleStart = () => {
     startInspection('Tom Johnson', 'ANL RV Sales', '');
@@ -81,22 +85,22 @@ export default function HomePage() {
         </div>
 
         {/* Active Session Progress */}
-        {hasActiveSession && (
+        {hasActiveSession && completedSteps > 0 && (
           <div className="border rounded-lg p-3 mb-6">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-xs text-muted-foreground">Progress</p>
-              <p className="text-xs font-medium">{completedItems}/{totalItems}</p>
+              <p className="text-xs text-muted-foreground">Steps Completed</p>
+              <p className="text-xs font-medium">{completedSteps}</p>
             </div>
             <div className="h-1.5 bg-muted rounded-full overflow-hidden">
               <div 
                 className="h-full bg-foreground rounded-full transition-all"
-                style={{ width: `${(completedItems / totalItems) * 100}%` }}
+                style={{ width: `${Math.min((completedSteps / (totalItems * 5)) * 100, 100)}%` }}
               />
             </div>
-            {(progress.concern > 0 || progress.fail > 0) && (
+            {(concernCount > 0 || failCount > 0) && (
               <div className="flex gap-3 mt-2 text-xs">
-                {progress.concern > 0 && <span>{progress.concern} concerns</span>}
-                {progress.fail > 0 && <span>{progress.fail} failures</span>}
+                {concernCount > 0 && <span>{concernCount} concerns</span>}
+                {failCount > 0 && <span>{failCount} failures</span>}
               </div>
             )}
           </div>
@@ -126,7 +130,7 @@ export default function HomePage() {
                 <List className="w-4 h-4" />
                 Checklist
               </button>
-              {completedItems > 0 && (
+              {completedSteps > 0 && (
                 <button 
                   onClick={handleViewReport}
                   className="flex-1 h-12 rounded-lg border flex items-center justify-center font-medium active:bg-muted"
