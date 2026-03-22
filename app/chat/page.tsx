@@ -1,36 +1,50 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { useChat } from '@ai-sdk/react';
-import { DefaultChatTransport, UIMessage } from 'ai';
-import { Menu, Send, Mic, MicOff } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { useChatInspectionStore } from '@/lib/chat-inspection-store';
-import { getAllItemsFlat } from '@/lib/inspection-data';
+import { useState, useRef, useEffect } from 'react';
 import { 
-  PhotoRequest, 
-  RatingRequest, 
-  ExplanationRequest, 
-  SuggestNextArea,
-  ProgressDisplay 
-} from '@/components/chat/tool-components';
+  Renderer, 
+  StateProvider, 
+  ActionProvider, 
+  VisibilityProvider,
+  ValidationProvider,
+  useUIStream 
+} from '@json-render/react';
+import { Menu, Send, Mic, MicOff, ArrowLeft } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { cn } from '@/lib/utils';
+import { registry } from '@/lib/inspection-registry';
+import { useChatInspectionStore } from '@/lib/chat-inspection-store';
+import { ZONES } from '@/lib/inspection-data';
 import { ProgressSidebar } from '@/components/chat/progress-sidebar';
 
-// Helper to get text from message parts
-function getMessageText(message: UIMessage): string {
-  if (!message.parts) return '';
-  return message.parts
-    .filter((p): p is { type: 'text'; text: string } => p.type === 'text')
-    .map(p => p.text)
-    .join('');
+// SpeechRecognition types for TypeScript
+interface SpeechRecognitionEvent extends Event {
+  results: SpeechRecognitionResultList;
+}
+
+declare global {
+  interface Window {
+    SpeechRecognition?: new () => SpeechRecognition;
+    webkitSpeechRecognition?: new () => SpeechRecognition;
+  }
+}
+
+interface SpeechRecognition extends EventTarget {
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: SpeechRecognitionEvent) => void) | null;
+  start: () => void;
+  stop: () => void;
 }
 
 export default function InspectionChatPage() {
+  const router = useRouter();
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [inputValue, setInputValue] = useState('');
   const [isListening, setIsListening] = useState(false);
   const [showSidebar, setShowSidebar] = useState(false);
+  const [conversationHistory, setConversationHistory] = useState<Array<{ role: 'user' | 'assistant'; content: string; spec?: unknown }>>([]);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   
   const { 
@@ -42,11 +56,20 @@ export default function InspectionChatPage() {
     setCurrentContext,
   } = useChatInspectionStore();
   
-  const allItems = getAllItemsFlat();
+  // Build items for progress calculation
+  const allItems = ZONES.flatMap(z => z.items.map(item => ({ id: item.id, steps: item.steps })));
   const progress = getOverallProgress(allItems);
   
-  const { messages, sendMessage, status, setMessages } = useChat({
-    transport: new DefaultChatTransport({ api: '/api/inspection-chat' }),
+  // JSON Render streaming hook
+  const { spec, isStreaming, send } = useUIStream({
+    api: '/api/inspection-chat',
+    onComplete: (completedSpec) => {
+      // Store the completed spec in conversation history
+      setConversationHistory(prev => [
+        ...prev,
+        { role: 'assistant', content: '', spec: completedSpec }
+      ]);
+    },
   });
   
   // Start session if needed
@@ -58,84 +81,84 @@ export default function InspectionChatPage() {
   
   // Send initial message to start the inspection
   useEffect(() => {
-    if (sessionId && messages.length === 0) {
-      sendMessage({ 
-        text: "I'm ready to start the pre-delivery inspection of my 2026 Brinkley G3970. Where should we begin?" 
-      });
+    if (sessionId && conversationHistory.length === 0) {
+      const initialMessage = "I'm ready to start the pre-delivery inspection of my 2026 Brinkley G3970. Where should we begin?";
+      setConversationHistory([{ role: 'user', content: initialMessage }]);
+      send(initialMessage);
     }
-  }, [sessionId, messages.length, sendMessage]);
+  }, [sessionId, conversationHistory.length, send]);
   
   // Auto-scroll to bottom
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [messages]);
-  
-  const isStreaming = status === 'streaming';
+  }, [spec, conversationHistory]);
   
   // Handle sending a message
   const handleSend = () => {
     if (!inputValue.trim() || isStreaming) return;
-    sendMessage({ text: inputValue.trim() });
+    
+    const message = inputValue.trim();
+    setConversationHistory(prev => [...prev, { role: 'user', content: message }]);
+    send(message);
     setInputValue('');
   };
   
-  // Handle photo capture from tool
-  const handlePhotoCapture = (dataUrl: string, itemId?: string | null) => {
-    // Add photo to store
-    addPhoto({ dataUrl, itemId: itemId || undefined });
+  // Action handlers for catalog-defined actions
+  const actionHandlers: Record<string, (params: Record<string, unknown>) => void> = {
+    takePhoto: (params) => {
+      console.log('[v0] takePhoto action:', params);
+    },
     
-    // Send as message with image
-    sendMessage({
-      text: 'Here is the photo',
-      attachments: [{
-        contentType: 'image/jpeg',
-        data: dataUrl,
-      }],
-    });
-  };
-  
-  // Handle rating from tool
-  const handleRating = (
-    itemId: string, 
-    rating: 'good' | 'concern' | 'fail',
-    messageIndex: number
-  ) => {
-    // For now, use step 0 - we'll refine this
-    confirmRating(itemId, 0, rating);
+    submitRating: (params) => {
+      console.log('[v0] submitRating action:', params);
+      const { itemId, rating } = params as { itemId: string; rating: 'good' | 'concern' | 'fail' };
+      confirmRating(itemId, 0, rating);
+      
+      const ratingText = rating === 'good' 
+        ? 'Good - it looks fine' 
+        : rating === 'concern' 
+          ? 'Concern - there might be an issue'
+          : 'Fail - there is a definite problem';
+      
+      setConversationHistory(prev => [...prev, { role: 'user', content: ratingText }]);
+      send(ratingText);
+    },
     
-    // Send rating as message
-    const ratingText = rating === 'good' ? 'Good - looks fine' 
-      : rating === 'concern' ? 'Concern - there might be an issue'
-      : 'Fail - there is a problem';
+    submitExplanation: (params) => {
+      console.log('[v0] submitExplanation action:', params);
+      const { explanation } = params as { itemId: string; explanation: string };
+      setConversationHistory(prev => [...prev, { role: 'user', content: explanation }]);
+      send(explanation);
+    },
     
-    sendMessage({ text: ratingText });
-  };
-  
-  // Handle explanation submission
-  const handleExplanation = (explanation: string) => {
-    sendMessage({ text: explanation });
-  };
-  
-  // Handle suggestion selection
-  const handleSuggestionSelect = (suggestion: { zoneId: string; itemTitle?: string | null }) => {
-    setCurrentContext(suggestion.zoneId, null);
-    sendMessage({ 
-      text: `Let's inspect ${suggestion.itemTitle || 'that area'} next.` 
-    });
+    navigateTo: (params) => {
+      console.log('[v0] navigateTo action:', params);
+      const { itemId } = params as { zoneId: string; itemId: string };
+      setCurrentContext(itemId, null);
+      
+      const message = `Let's look at that next.`;
+      setConversationHistory(prev => [...prev, { role: 'user', content: message }]);
+      send(message);
+    },
+    
+    generateReport: () => {
+      console.log('[v0] generateReport action');
+      router.push('/chat/report');
+    },
   };
   
   // Voice input
   const startListening = () => {
-    if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) return;
+    const SpeechRecognitionConstructor = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognitionConstructor) return;
     
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    recognitionRef.current = new SpeechRecognition();
+    recognitionRef.current = new SpeechRecognitionConstructor();
     recognitionRef.current.continuous = true;
     recognitionRef.current.interimResults = true;
     
-    recognitionRef.current.onresult = (event) => {
+    recognitionRef.current.onresult = (event: SpeechRecognitionEvent) => {
       let transcript = '';
       for (let i = 0; i < event.results.length; i++) {
         transcript += event.results[i][0].transcript;
@@ -152,33 +175,16 @@ export default function InspectionChatPage() {
     setIsListening(false);
   };
   
-  // Find the most recent rating tool to allow changing
-  const findRecentRatingToolIndex = () => {
-    for (let i = messages.length - 1; i >= 0; i--) {
-      const msg = messages[i];
-      if (msg.role === 'assistant' && msg.parts) {
-        for (const part of msg.parts) {
-          if (part.type === 'tool-invocation' && part.toolInvocation.toolName === 'rateStep') {
-            return i;
-          }
-        }
-      }
-    }
-    return -1;
-  };
-  
-  const recentRatingIndex = findRecentRatingToolIndex();
-  
   return (
     <div className="flex flex-col h-[100dvh] bg-background">
       {/* Header */}
       <header className="flex-shrink-0 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
         <div className="flex items-center justify-between h-14 px-4">
           <button 
-            onClick={() => setShowSidebar(true)}
+            onClick={() => router.push('/')}
             className="h-11 w-11 -ml-2 flex items-center justify-center rounded-lg active:bg-muted"
           >
-            <Menu className="w-5 h-5" />
+            <ArrowLeft className="w-5 h-5" />
           </button>
           
           <div className="flex-1 text-center">
@@ -189,145 +195,67 @@ export default function InspectionChatPage() {
           </div>
           
           <button 
+            onClick={() => setShowSidebar(true)}
             className="h-11 w-11 -mr-2 flex items-center justify-center rounded-lg active:bg-muted"
-            onClick={() => {/* TODO: Show progress details */}}
           >
-            <div className="relative w-8 h-8">
-              <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
-                <circle
-                  cx="18" cy="18" r="14"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="3"
-                  className="text-muted"
-                />
-                <circle
-                  cx="18" cy="18" r="14"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="3"
-                  strokeDasharray={`${(progress.completed / Math.max(progress.total, 1)) * 100}, 100`}
-                  className="text-foreground"
-                />
-              </svg>
-            </div>
+            <Menu className="w-5 h-5" />
           </button>
         </div>
       </header>
       
-      {/* Messages */}
+      {/* Messages / Rendered UI */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-4">
-        {messages.map((message, messageIndex) => (
-          <div key={message.id}>
-            {message.role === 'user' ? (
-              // User message
+        {/* Conversation history */}
+        {conversationHistory.map((msg, idx) => (
+          <div key={idx}>
+            {msg.role === 'user' ? (
               <div className="flex justify-end">
                 <div className="max-w-[85%] bg-foreground text-background rounded-2xl rounded-br-md px-4 py-2">
-                  <p className="text-sm">{getMessageText(message)}</p>
+                  <p className="text-sm">{msg.content}</p>
                 </div>
               </div>
-            ) : (
-              // Assistant message with tool invocations
-              <div className="space-y-3">
-                {message.parts?.map((part, partIndex) => {
-                  if (part.type === 'text' && part.text) {
-                    return (
-                      <div key={partIndex} className="max-w-[85%]">
-                        <div className="bg-muted/50 rounded-2xl rounded-bl-md px-4 py-2">
-                          <p className="text-sm whitespace-pre-wrap">{part.text}</p>
-                        </div>
-                      </div>
-                    );
-                  }
-                  
-                  if (part.type === 'tool-invocation') {
-                    const { toolName, toolInvocation } = part;
-                    const args = toolInvocation.input as Record<string, unknown>;
-                    const isRecent = messageIndex === recentRatingIndex;
-                    const isLastMessage = messageIndex === messages.length - 1;
-                    
-                    switch (toolName) {
-                      case 'requestPhoto':
-                        return (
-                          <div key={partIndex} className="max-w-full">
-                            <PhotoRequest
-                              area={args.area as string}
-                              guidance={args.guidance as string}
-                              onPhotoTaken={(dataUrl) => handlePhotoCapture(dataUrl, args.itemId as string | null)}
-                              disabled={!isLastMessage}
-                            />
-                          </div>
-                        );
-                      
-                      case 'rateStep':
-                        return (
-                          <div key={partIndex} className="max-w-full">
-                            <RatingRequest
-                              itemId={args.itemId as string}
-                              itemTitle={args.itemTitle as string}
-                              question={args.question as string}
-                              context={args.context as string | null}
-                              onRate={(rating) => handleRating(args.itemId as string, rating, messageIndex)}
-                              isRecent={isRecent}
-                              disabled={!isLastMessage && !isRecent}
-                            />
-                          </div>
-                        );
-                      
-                      case 'requestExplanation':
-                        return (
-                          <div key={partIndex} className="max-w-full">
-                            <ExplanationRequest
-                              prompt={args.prompt as string}
-                              rating={args.rating as 'concern' | 'fail'}
-                              onSubmit={handleExplanation}
-                              disabled={!isLastMessage}
-                            />
-                          </div>
-                        );
-                      
-                      case 'suggestNextArea':
-                        return (
-                          <div key={partIndex} className="max-w-full">
-                            <SuggestNextArea
-                              suggestions={args.suggestions as Array<{
-                                zoneId: string;
-                                zoneName: string;
-                                itemId?: string | null;
-                                itemTitle?: string | null;
-                                reason: string;
-                              }>}
-                              currentAreaComplete={args.currentAreaComplete as boolean}
-                              onSelect={handleSuggestionSelect}
-                              disabled={!isLastMessage}
-                            />
-                          </div>
-                        );
-                      
-                      case 'showInspectionProgress':
-                        return (
-                          <div key={partIndex} className="max-w-full">
-                            <ProgressDisplay
-                              message={args.message as string}
-                              progress={progress}
-                            />
-                          </div>
-                        );
-                      
-                      default:
-                        return null;
-                    }
-                  }
-                  
-                  return null;
-                })}
+            ) : msg.spec ? (
+              // Render completed assistant spec
+              <div className="max-w-full">
+                <StateProvider initialState={{}}>
+                  <VisibilityProvider>
+                    <ActionProvider handlers={actionHandlers}>
+                      <ValidationProvider customFunctions={{}}>
+                        <Renderer 
+                          spec={msg.spec as never} 
+                          registry={registry} 
+                          loading={false}
+                        />
+                      </ValidationProvider>
+                    </ActionProvider>
+                  </VisibilityProvider>
+                </StateProvider>
               </div>
-            )}
+            ) : null}
           </div>
         ))}
         
+        {/* Currently streaming spec */}
+        {spec && (
+          <div className="max-w-full">
+            <StateProvider initialState={{}}>
+              <VisibilityProvider>
+                <ActionProvider handlers={actionHandlers}>
+                  <ValidationProvider customFunctions={{}}>
+                    <Renderer 
+                      spec={spec as never} 
+                      registry={registry} 
+                      loading={isStreaming}
+                    />
+                  </ValidationProvider>
+                </ActionProvider>
+              </VisibilityProvider>
+            </StateProvider>
+          </div>
+        )}
+        
         {/* Streaming indicator */}
-        {isStreaming && (
+        {isStreaming && !spec && (
           <div className="flex items-center gap-2 text-muted-foreground">
             <div className="flex gap-1">
               <span className="w-2 h-2 bg-current rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
@@ -382,8 +310,11 @@ export default function InspectionChatPage() {
         isOpen={showSidebar}
         onClose={() => setShowSidebar(false)}
         onJumpToItem={(zoneId, itemId, itemTitle) => {
+          setShowSidebar(false);
           setCurrentContext(itemId, null);
-          sendMessage({ text: `Let's look at ${itemTitle} in the ${zoneId} area.` });
+          const message = `Let's look at ${itemTitle}.`;
+          setConversationHistory(prev => [...prev, { role: 'user', content: message }]);
+          send(message);
         }}
       />
     </div>
