@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useInspectionStore } from '@/lib/inspection-store';
 import { getTotalItemCount, ZONES } from '@/lib/inspection-data';
-import { ClipboardCheck, ArrowRight, List } from 'lucide-react';
+import { ClipboardCheck, ArrowRight, List, MessageSquare } from 'lucide-react';
 
 export default function HomePage() {
   const router = useRouter();
@@ -33,6 +33,10 @@ export default function HomePage() {
   
   const handleViewReport = () => {
     router.push('/report');
+  };
+  
+  const handleChatInspection = () => {
+    router.push('/chat');
   };
 
   return (
@@ -143,19 +147,28 @@ export default function HomePage() {
         ) : (
           <>
             <button 
-              onClick={handleStart}
+              onClick={handleChatInspection}
               className="w-full h-14 rounded-lg bg-foreground text-background font-medium flex items-center justify-center gap-2 mb-3 active:opacity-90"
             >
-              Start Inspection
-              <ArrowRight className="w-5 h-5" />
+              <MessageSquare className="w-5 h-5" />
+              AI-Guided Inspection
             </button>
-            <button 
-              onClick={handleViewChecklist}
-              className="w-full h-12 rounded-lg border flex items-center justify-center gap-2 font-medium active:bg-muted"
-            >
-              <List className="w-4 h-4" />
-              View Full Checklist
-            </button>
+            <div className="flex gap-3">
+              <button 
+                onClick={handleStart}
+                className="flex-1 h-12 rounded-lg border flex items-center justify-center gap-2 font-medium active:bg-muted"
+              >
+                Step-by-Step
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button 
+                onClick={handleViewChecklist}
+                className="flex-1 h-12 rounded-lg border flex items-center justify-center gap-2 font-medium active:bg-muted"
+              >
+                <List className="w-4 h-4" />
+                Checklist
+              </button>
+            </div>
           </>
         )}
       </div>
