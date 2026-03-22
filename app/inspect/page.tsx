@@ -1,22 +1,20 @@
 'use client';
 
+import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useInspectionStore } from '@/lib/inspection-store';
-import { getAllItemsFlat, getTotalItems } from '@/lib/inspection-data';
+import { getAllItemsFlat, getTotalItemCount } from '@/lib/inspection-data';
 import { InspectionHeader } from '@/components/inspection/header';
 import { InspectionStep } from '@/components/inspection/step';
-import { FloorPlanMini } from '@/components/inspection/floor-plan-mini';
-import { useEffect } from 'react';
 
 export default function InspectPage() {
   const router = useRouter();
-  const { sessionId, currentItemIndex, results } = useInspectionStore();
+  const { sessionId, currentItemIndex } = useInspectionStore();
   
   const allItems = getAllItemsFlat();
-  const totalItems = getTotalItems();
+  const totalItems = getTotalItemCount();
   const currentItem = allItems[currentItemIndex];
   
-  // Redirect if no active session
   useEffect(() => {
     if (!sessionId) {
       router.replace('/');
@@ -34,8 +32,6 @@ export default function InspectPage() {
         totalItems={totalItems}
         zoneName={currentItem.zone.name}
       />
-      
-      <FloorPlanMini currentZoneId={currentItem.zone.id} />
       
       <InspectionStep 
         zone={currentItem.zone}

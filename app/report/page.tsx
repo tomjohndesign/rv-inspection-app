@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { useInspectionStore } from '@/lib/inspection-store';
 import { ZONES, getItemById } from '@/lib/inspection-data';
 import { Button } from '@/components/ui/button';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { 
   ChevronLeft, 
   Share2, 
@@ -19,6 +18,7 @@ import {
   Loader2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useNativeBack, useSwipeBack } from '@/hooks/use-native-navigation';
 
 // Simple markdown renderer
 function renderMarkdown(text: string) {
@@ -77,16 +77,22 @@ function renderMarkdown(text: string) {
 
 export default function ReportPage() {
   const router = useRouter();
+  const goBack = useNativeBack('/');
   const { 
     inspectorName, 
     dealershipName, 
     vin, 
     startedAt, 
     completedAt,
-    results, 
-    media,
-    globalAiHistory 
+    stepResults, 
+    stepMedia,
+    stepNotes,
+    globalAiHistory,
+    getStepKey
   } = useInspectionStore();
+  
+  // Enable swipe from left edge to go back
+  useSwipeBack(goBack);
   
   const [expandedZones, setExpandedZones] = useState<Set<string>>(new Set());
   const [isGenerating, setIsGenerating] = useState(false);
@@ -104,26 +110,46 @@ export default function ReportPage() {
     });
   };
   
-  const allResults = Object.values(results);
-  const concerns = allResults.filter(r => r.status === 'concern');
-  const failures = allResults.filter(r => r.status === 'fail');
-  const goods = allResults.filter(r => r.status === 'good');
-  const totalChecked = allResults.filter(r => r.status !== 'pending').length;
+  // Aggregate step results by item
+  const allStepResults = Object.entries(stepResults);
+  const concerns = allStepResults.filter(([, r]) => r.status === 'concern');
+  const failures = allStepResults.filter(([, r]) => r.status === 'fail');
+  const goods = allStepResults.filter(([, r]) => r.status === 'good');
+  const totalChecked = allStepResults.filter(([, r]) => r.status !== 'pending').length;
   
+  // Group results by zone and item
   const resultsByZone = ZONES.map(zone => {
-    const zoneResults = zone.items.map(item => ({
-      item,
-      result: results[item.id],
-      itemMedia: media[item.id] || [],
-    })).filter(r => r.result);
+    const zoneItems = zone.items.map(item => {
+      // Get all step results for this item
+      const itemStepResults = allStepResults
+        .filter(([key]) => key.startsWith(`${item.id}:`))
+        .map(([key, result]) => {
+          const stepIndex = parseInt(key.split(':')[1]);
+          const stepMediaItems = stepMedia[key] || [];
+          const notes = stepNotes[key] || '';
+          return { stepIndex, result, media: stepMediaItems, notes };
+        });
+      
+      if (itemStepResults.length === 0) return null;
+      
+      const hasConcerns = itemStepResults.some(s => s.result?.status === 'concern');
+      const hasFailures = itemStepResults.some(s => s.result?.status === 'fail');
+      
+      return {
+        item,
+        steps: itemStepResults,
+        hasConcerns,
+        hasFailures,
+      };
+    }).filter(Boolean);
     
     return {
       zone,
-      results: zoneResults,
-      hasConcerns: zoneResults.some(r => r.result?.status === 'concern'),
-      hasFailures: zoneResults.some(r => r.result?.status === 'fail'),
+      items: zoneItems,
+      hasConcerns: zoneItems.some(i => i?.hasConcerns),
+      hasFailures: zoneItems.some(i => i?.hasFailures),
     };
-  }).filter(z => z.results.length > 0);
+  }).filter(z => z.items.length > 0);
   
   const handleShare = async () => {
     if (navigator.share) {
@@ -144,13 +170,18 @@ export default function ReportPage() {
   const generateSummary = async () => {
     setIsGenerating(true);
     try {
-      const issueData = [...concerns, ...failures].map(r => {
-        const itemData = getItemById(r.itemId);
+      // Build issue data from step results
+      const issueData = [...concerns, ...failures].map(([key, result]) => {
+        const [itemId, stepIndexStr] = key.split(':');
+        const stepIndex = parseInt(stepIndexStr);
+        const itemData = getItemById(itemId);
+        const notes = stepNotes[key] || '';
         return {
           item: itemData?.item.title,
           zone: itemData?.zone.name,
-          status: r.status,
-          notes: r.notes,
+          step: itemData?.item.steps[stepIndex]?.instruction,
+          status: result.status,
+          notes,
         };
       });
       
@@ -195,30 +226,28 @@ export default function ReportPage() {
     <div className="min-h-screen flex flex-col bg-background">
       {/* Header */}
       <header className="sticky top-0 z-50 bg-background border-b pt-safe">
-        <div className="flex items-center justify-between px-4 py-3">
-          <Button 
-            variant="ghost" 
-            size="icon"
-            onClick={() => router.push('/')}
-            className="h-10 w-10"
+        <div className="flex items-center justify-between px-2 py-2">
+          <button 
+            onClick={goBack}
+            className="h-11 w-11 flex items-center justify-center rounded-lg active:bg-muted"
+            aria-label="Go back"
           >
-            <ChevronLeft className="w-5 h-5" />
-          </Button>
+            <ChevronLeft className="w-6 h-6" />
+          </button>
           
-          <h1 className="font-semibold text-sm">Report</h1>
+          <h1 className="font-semibold">Report</h1>
           
-          <Button 
-            variant="ghost" 
-            size="icon"
+          <button 
             onClick={handleShare}
-            className="h-10 w-10"
+            className="h-11 w-11 flex items-center justify-center rounded-lg active:bg-muted"
+            aria-label="Share"
           >
             <Share2 className="w-5 h-5" />
-          </Button>
+          </button>
         </div>
       </header>
       
-      <ScrollArea className="flex-1">
+      <div className="flex-1 overflow-auto native-scroll">
         <div className="px-4 py-6 space-y-6">
           {/* Header Info */}
           <div className="border rounded-lg p-4">
@@ -300,7 +329,7 @@ export default function ReportPage() {
           <div className="space-y-3">
             <h3 className="font-semibold text-sm">Detailed Results</h3>
             
-            {resultsByZone.map(({ zone, results: zoneResults, hasConcerns, hasFailures }) => (
+            {resultsByZone.map(({ zone, items: zoneItems, hasConcerns, hasFailures }) => (
               <div key={zone.id} className="border rounded-lg overflow-hidden">
                 <button
                   onClick={() => toggleZone(zone.id)}
@@ -320,56 +349,61 @@ export default function ReportPage() {
                 
                 {expandedZones.has(zone.id) && (
                   <div className="border-t divide-y">
-                    {zoneResults.map(({ item, result, itemMedia }) => (
-                      <div key={item.id} className="p-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium">{item.title}</p>
-                            {result?.notes && (
-                              <p className="text-xs text-muted-foreground mt-1">
-                                {result.notes}
+                    {zoneItems.map((itemData) => {
+                      if (!itemData) return null;
+                      const { item, steps, hasConcerns: itemHasConcerns, hasFailures: itemHasFailures } = itemData;
+                      const allPhotos = steps.flatMap(s => s.media.filter(m => m.type === 'photo'));
+                      
+                      return (
+                        <div key={item.id} className="p-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium">{item.title}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {steps.length} step{steps.length !== 1 ? 's' : ''} checked
                               </p>
-                            )}
+                            </div>
+                            <div className={cn(
+                              "w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0",
+                              !itemHasConcerns && !itemHasFailures && "bg-muted",
+                              itemHasConcerns && !itemHasFailures && "bg-amber-500/20",
+                              itemHasFailures && "bg-red-500/20"
+                            )}>
+                              {!itemHasConcerns && !itemHasFailures && <Check className="w-3 h-3" />}
+                              {itemHasConcerns && !itemHasFailures && <AlertTriangle className="w-3 h-3 text-amber-600" />}
+                              {itemHasFailures && <X className="w-3 h-3 text-red-600" />}
+                            </div>
                           </div>
-                          <div className={cn(
-                            "w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0",
-                            result?.status === 'good' && "bg-muted",
-                            result?.status === 'concern' && "bg-warning/20",
-                            result?.status === 'fail' && "bg-destructive/20"
-                          )}>
-                            {result?.status === 'good' && <Check className="w-3 h-3" />}
-                            {result?.status === 'concern' && <AlertTriangle className="w-3 h-3" />}
-                            {result?.status === 'fail' && <X className="w-3 h-3" />}
-                          </div>
+                          
+                          {/* Step details with issues */}
+                          {steps.filter(s => s.result?.status !== 'good').map(s => (
+                            <div key={s.stepIndex} className="mt-2 pl-3 border-l-2 border-muted">
+                              <p className="text-xs text-muted-foreground">
+                                Step {s.stepIndex + 1}: {item.steps[s.stepIndex]?.instruction}
+                              </p>
+                              {s.notes && (
+                                <p className="text-xs mt-1">{s.notes}</p>
+                              )}
+                            </div>
+                          ))}
+                          
+                          {/* Photos */}
+                          {allPhotos.length > 0 && (
+                            <div className="flex gap-2 mt-2 overflow-x-auto">
+                              {allPhotos.map(m => (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img 
+                                  key={m.id}
+                                  src={m.dataUrl} 
+                                  alt=""
+                                  className="w-16 h-16 rounded object-cover flex-shrink-0"
+                                />
+                              ))}
+                            </div>
+                          )}
                         </div>
-                        
-                        {/* Photos */}
-                        {itemMedia.filter(m => m.type === 'photo').length > 0 && (
-                          <div className="flex gap-2 mt-2 overflow-x-auto">
-                            {itemMedia.filter(m => m.type === 'photo').map(m => (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img 
-                                key={m.id}
-                                src={m.dataUrl} 
-                                alt=""
-                                className="w-16 h-16 rounded object-cover flex-shrink-0"
-                              />
-                            ))}
-                          </div>
-                        )}
-                        
-                        {itemMedia.length > 0 && itemMedia.some(m => m.type !== 'photo') && (
-                          <div className="flex gap-2 mt-2 text-xs text-muted-foreground">
-                            {itemMedia.filter(m => m.type === 'photo').length > 0 && (
-                              <span className="flex items-center gap-1">
-                                <Camera className="w-3 h-3" />
-                                {itemMedia.filter(m => m.type === 'photo').length}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -393,7 +427,7 @@ export default function ReportPage() {
             </Button>
           </div>
         </div>
-      </ScrollArea>
+      </div>
     </div>
   );
 }

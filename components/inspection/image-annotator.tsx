@@ -2,11 +2,12 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { useInspectionStore } from '@/lib/inspection-store';
-import { Button } from '@/components/ui/button';
 import { X, Check, Undo, Trash2 } from 'lucide-react';
+import { useSwipeBack } from '@/hooks/use-native-navigation';
 
 interface ImageAnnotatorProps {
   itemId: string;
+  stepIndex: number;
   mediaId: string;
   imageUrl: string;
   onClose: () => void;
@@ -23,17 +24,22 @@ interface Stroke {
   width: number;
 }
 
-export function ImageAnnotator({ itemId, mediaId, imageUrl, onClose }: ImageAnnotatorProps) {
-  const { updateMediaAnnotation, media } = useInspectionStore();
+export function ImageAnnotator({ itemId, stepIndex, mediaId, imageUrl, onClose }: ImageAnnotatorProps) {
+  const { updateMediaAnnotation, stepMedia, getStepKey } = useInspectionStore();
+  const stepKey = getStepKey(itemId, stepIndex);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
+  
+  // Swipe to close
+  useSwipeBack(onClose);
   
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [currentStroke, setCurrentStroke] = useState<Point[]>([]);
   const [isDrawing, setIsDrawing] = useState(false);
   const [color, setColor] = useState('#ef4444'); // Red default
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
+  const [isLoaded, setIsLoaded] = useState(false);
   
   const colors = [
     '#ef4444', // Red
@@ -45,7 +51,8 @@ export function ImageAnnotator({ itemId, mediaId, imageUrl, onClose }: ImageAnno
   
   // Load existing annotations
   useEffect(() => {
-    const mediaItem = media[itemId]?.find(m => m.id === mediaId);
+    const mediaItems = stepMedia[stepKey] || [];
+    const mediaItem = mediaItems.find(m => m.id === mediaId);
     if (mediaItem?.annotations) {
       try {
         const saved = JSON.parse(mediaItem.annotations);
@@ -54,7 +61,7 @@ export function ImageAnnotator({ itemId, mediaId, imageUrl, onClose }: ImageAnno
         // Invalid JSON, start fresh
       }
     }
-  }, [itemId, mediaId, media]);
+  }, [stepKey, mediaId, stepMedia]);
   
   // Load image and set canvas size
   useEffect(() => {
@@ -77,7 +84,11 @@ export function ImageAnnotator({ itemId, mediaId, imageUrl, onClose }: ImageAnno
           width: img.width * scale,
           height: img.height * scale,
         });
+        setIsLoaded(true);
       }
+    };
+    img.onerror = () => {
+      console.error('[v0] Failed to load image for annotation');
     };
     img.src = imageUrl;
   }, [imageUrl]);
@@ -86,7 +97,7 @@ export function ImageAnnotator({ itemId, mediaId, imageUrl, onClose }: ImageAnno
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx || !imageRef.current) return;
+    if (!canvas || !ctx || !imageRef.current || !isLoaded) return;
     
     // Clear and draw image
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -108,15 +119,19 @@ export function ImageAnnotator({ itemId, mediaId, imageUrl, onClose }: ImageAnno
       });
       ctx.stroke();
     });
-  }, [strokes, currentStroke, color, canvasSize]);
+  }, [strokes, currentStroke, color, canvasSize, isLoaded]);
   
   const getCanvasPoint = (e: React.TouchEvent | React.MouseEvent): Point => {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
     
     const rect = canvas.getBoundingClientRect();
-    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+    const clientX = 'touches' in e ? e.touches[0]?.clientX : e.clientX;
+    const clientY = 'touches' in e ? e.touches[0]?.clientY : e.clientY;
+    
+    if (clientX === undefined || clientY === undefined) {
+      return { x: 0, y: 0 };
+    }
     
     return {
       x: clientX - rect.left,
@@ -156,42 +171,31 @@ export function ImageAnnotator({ itemId, mediaId, imageUrl, onClose }: ImageAnno
   
   const handleSave = () => {
     // Save annotations as JSON
-    updateMediaAnnotation(itemId, mediaId, JSON.stringify(strokes));
-    
-    // Also update the image data URL with annotations burned in
-    const canvas = canvasRef.current;
-    if (canvas) {
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-      // The media item's dataUrl already has annotations rendered
-      // We could optionally update it here
-    }
-    
+    updateMediaAnnotation(stepKey, mediaId, JSON.stringify(strokes));
     onClose();
   };
   
   return (
     <div className="fixed inset-0 z-50 bg-black flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between p-4 pt-safe">
-        <Button 
-          variant="ghost" 
-          size="icon"
+      <div className="flex items-center justify-between px-2 py-2 pt-safe">
+        <button 
           onClick={onClose}
-          className="text-white h-10 w-10"
+          className="h-11 w-11 flex items-center justify-center rounded-lg text-white active:bg-white/20"
+          aria-label="Close"
         >
-          <X className="w-5 h-5" />
-        </Button>
+          <X className="w-6 h-6" />
+        </button>
         
-        <span className="text-white text-sm font-medium">Annotate</span>
+        <span className="text-white font-medium">Annotate</span>
         
-        <Button 
-          variant="ghost" 
-          size="icon"
+        <button 
           onClick={handleSave}
-          className="text-white h-10 w-10"
+          className="h-11 w-11 flex items-center justify-center rounded-lg text-white active:bg-white/20"
+          aria-label="Save"
         >
-          <Check className="w-5 h-5" />
-        </Button>
+          <Check className="w-6 h-6" />
+        </button>
       </div>
       
       {/* Canvas */}
@@ -222,40 +226,43 @@ export function ImageAnnotator({ itemId, mediaId, imageUrl, onClose }: ImageAnno
       
       {/* Controls */}
       <div className="p-4 pb-safe">
-        {/* Color Picker */}
+        {/* Color Picker - 44px minimum touch targets */}
         <div className="flex items-center justify-center gap-3 mb-4">
           {colors.map((c) => (
             <button
               key={c}
               onClick={() => setColor(c)}
-              className={`w-10 h-10 rounded-full border-2 transition-transform ${
+              className={`w-11 h-11 rounded-full border-2 transition-transform ${
                 color === c ? 'scale-110 border-white' : 'border-transparent'
               }`}
               style={{ backgroundColor: c }}
+              aria-label={`Select ${c} color`}
             />
           ))}
         </div>
         
         {/* Actions */}
         <div className="flex gap-3">
-          <Button
-            variant="outline"
+          <button
             onClick={handleUndo}
             disabled={strokes.length === 0}
-            className="flex-1 h-12 text-white border-white/30 bg-transparent hover:bg-white/10"
+            className={`flex-1 h-12 rounded-lg border border-white/30 flex items-center justify-center gap-2 text-white active:bg-white/10 ${
+              strokes.length === 0 ? 'opacity-30' : ''
+            }`}
           >
-            <Undo className="w-4 h-4 mr-2" />
+            <Undo className="w-5 h-5" />
             Undo
-          </Button>
-          <Button
-            variant="outline"
+          </button>
+          <button
             onClick={handleClear}
             disabled={strokes.length === 0}
-            className="flex-1 h-12 text-white border-white/30 bg-transparent hover:bg-white/10"
+            className={`flex-1 h-12 rounded-lg border border-white/30 flex items-center justify-center gap-2 text-white active:bg-white/10 ${
+              strokes.length === 0 ? 'opacity-30' : ''
+            }`}
           >
-            <Trash2 className="w-4 h-4 mr-2" />
+            <Trash2 className="w-5 h-5" />
             Clear
-          </Button>
+          </button>
         </div>
       </div>
     </div>

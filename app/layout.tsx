@@ -30,7 +30,11 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
-  themeColor: '#1a1a1a',
+  viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#fafafa' },
+    { media: '(prefers-color-scheme: dark)', color: '#141414' },
+  ],
 }
 
 export default function RootLayout({
@@ -40,7 +44,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="bg-background">
-      <body className="font-sans antialiased min-h-screen">
+      <body className="font-sans antialiased min-h-screen native-scroll no-tap-highlight">
         {children}
         <Analytics />
       </body>

@@ -2,16 +2,18 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { useInspectionStore } from '@/lib/inspection-store';
-import type { InspectionItem, InspectionZone } from '@/lib/inspection-data';
+import type { InspectionItem, InspectionZone, InspectionStep } from '@/lib/inspection-data';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { X, Send, Mic, MicOff, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useSwipeBack } from '@/hooks/use-native-navigation';
 
 interface AiAssistantProps {
   item: InspectionItem;
   zone: InspectionZone;
+  stepIndex: number;
+  currentStep: InspectionStep;
   onClose: () => void;
 }
 
@@ -93,8 +95,9 @@ function renderMarkdown(text: string) {
   return <div className="space-y-1">{elements}</div>;
 }
 
-export function AiAssistant({ item, zone, onClose }: AiAssistantProps) {
-  const { globalAiHistory, addGlobalAiMessage, results, media } = useInspectionStore();
+export function AiAssistant({ item, zone, stepIndex, currentStep, onClose }: AiAssistantProps) {
+  const { globalAiHistory, addGlobalAiMessage, stepResults, stepMedia, getStepKey } = useInspectionStore();
+  const stepKey = getStepKey(item.id, stepIndex);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
@@ -102,8 +105,11 @@ export function AiAssistant({ item, zone, onClose }: AiAssistantProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   
-  const currentResult = results[item.id];
-  const itemMedia = media[item.id] || [];
+  // Enable swipe from left edge to close
+  useSwipeBack(onClose);
+  
+  const currentResult = stepResults[stepKey];
+  const currentMedia = stepMedia[stepKey] || [];
   
   useEffect(() => {
     if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
@@ -191,10 +197,12 @@ export function AiAssistant({ item, zone, onClose }: AiAssistantProps) {
               id: zone.id,
               name: zone.name,
             },
-            status: currentResult?.status,
-            notes: currentResult?.notes,
-            hasPhotos: itemMedia.filter(m => m.type === 'photo').length,
-            hasVideos: itemMedia.filter(m => m.type === 'video').length,
+          stepIndex,
+          stepInstruction: currentStep.instruction,
+          stepExpectedResult: currentStep.expectedResult,
+          status: currentResult?.status,
+          hasPhotos: currentMedia.filter(m => m.type === 'photo').length,
+          hasVideos: currentMedia.filter(m => m.type === 'video').length,
             conversationHistory: globalAiHistory,
           },
         }),
@@ -227,21 +235,20 @@ export function AiAssistant({ item, zone, onClose }: AiAssistantProps) {
   return (
     <div className="fixed inset-0 z-50 bg-background flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 pt-safe border-b">
-        <Button 
-          variant="ghost" 
-          size="icon"
+      <div className="flex items-center justify-between px-2 py-2 pt-safe border-b">
+        <button 
           onClick={onClose}
-          className="h-10 w-10"
+          className="h-11 w-11 flex items-center justify-center rounded-lg active:bg-muted"
+          aria-label="Close"
         >
-          <X className="w-5 h-5" />
-        </Button>
+          <X className="w-6 h-6" />
+        </button>
         
         <div className="text-center flex-1">
-          <p className="font-medium text-sm">AI Assistant</p>
+          <p className="font-semibold">AI Assistant</p>
         </div>
         
-        <div className="w-10" />
+        <div className="w-11" />
       </div>
       
       {/* Context Banner */}
@@ -252,7 +259,7 @@ export function AiAssistant({ item, zone, onClose }: AiAssistantProps) {
       </div>
       
       {/* Messages */}
-      <ScrollArea className="flex-1 p-4" ref={scrollRef}>
+      <div className="flex-1 overflow-auto native-scroll p-4" ref={scrollRef}>
         {globalAiHistory.length === 0 && !isLoading && (
           <div className="py-8">
             <p className="text-sm text-muted-foreground text-center mb-4">
@@ -315,7 +322,7 @@ export function AiAssistant({ item, zone, onClose }: AiAssistantProps) {
             </div>
           )}
         </div>
-      </ScrollArea>
+      </div>
       
       {/* Input */}
       <div className="p-4 pb-safe border-t flex gap-2">
