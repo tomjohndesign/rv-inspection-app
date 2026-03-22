@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Check, AlertTriangle, XCircle, Share, Printer, Camera } from 'lucide-react';
-import { useChatStore } from '@/lib/chat-store';
+import { useChatInspectionStore } from '@/lib/chat-inspection-store';
 import { ZONES } from '@/lib/inspection-data';
 import { cn } from '@/lib/utils';
 
@@ -14,7 +14,7 @@ export default function ChatReportPage() {
     startedAt, 
     inspectorName, 
     dealershipName 
-  } = useChatStore();
+  } = useChatInspectionStore();
   
   const overall = getOverallProgress();
   const percentage = overall.total > 0 ? Math.round((overall.completed / overall.total) * 100) : 0;
