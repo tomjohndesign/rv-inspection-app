@@ -7,7 +7,7 @@ import { useState, useRef } from 'react';
 import { Camera, Check, AlertTriangle, X, ChevronRight, Mic, MicOff, Send } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-// Photo Request Component
+// Photo Request Component - Terminal style
 function PhotoRequestComponent({ 
   props, 
   emit 
@@ -71,20 +71,20 @@ function PhotoRequestComponent({
 
   if (preview) {
     return (
-      <div className="rounded-xl border bg-card overflow-hidden">
+      <div className="border overflow-hidden">
         <img src={preview} alt="Preview" className="w-full aspect-[4/3] object-cover" />
-        <div className="p-4 flex gap-3">
+        <div className="p-3 flex gap-2">
           <button
             onClick={retake}
-            className="flex-1 h-12 rounded-lg border flex items-center justify-center gap-2 font-medium active:bg-muted"
+            className="flex-1 h-11 border flex items-center justify-center gap-2 text-sm active:bg-muted"
           >
-            Retake
+            retake
           </button>
           <button
             onClick={submitPhoto}
-            className="flex-1 h-12 rounded-lg bg-foreground text-background flex items-center justify-center gap-2 font-medium active:opacity-90"
+            className="flex-1 h-11 border bg-foreground text-background flex items-center justify-center gap-2 text-sm active:opacity-90"
           >
-            Use Photo
+            use photo
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
@@ -94,7 +94,7 @@ function PhotoRequestComponent({
 
   if (capturing) {
     return (
-      <div className="rounded-xl border bg-card overflow-hidden">
+      <div className="border overflow-hidden">
         <div className="relative">
           <video
             ref={videoRef}
@@ -103,57 +103,55 @@ function PhotoRequestComponent({
             muted
             className="w-full aspect-[4/3] object-cover bg-black"
           />
-          <div className="absolute inset-x-0 bottom-0 p-4 flex justify-center">
+          <div className="absolute inset-x-0 bottom-0 p-3 flex justify-center">
             <button
               onClick={capturePhoto}
-              className="h-16 w-16 rounded-full bg-white border-4 border-white shadow-lg flex items-center justify-center active:scale-95"
+              className="h-14 w-14 border-4 border-foreground bg-background flex items-center justify-center active:scale-95"
             >
-              <div className="h-12 w-12 rounded-full bg-foreground" />
+              <div className="h-10 w-10 bg-foreground" />
             </button>
           </div>
         </div>
         <button
           onClick={stopCamera}
-          className="w-full p-3 text-center text-sm text-muted-foreground active:bg-muted"
+          className="w-full p-2 text-center text-xs text-muted-foreground active:bg-muted border-t"
         >
-          Cancel
+          cancel
         </button>
       </div>
     );
   }
 
   return (
-    <div className="rounded-xl border bg-card p-4">
-      <div className="flex items-start gap-3 mb-4">
-        <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
-          <Camera className="w-5 h-5" />
-        </div>
+    <div className="border p-3">
+      <div className="flex items-start gap-3 mb-3">
+        <Camera className="w-4 h-4 mt-0.5 text-muted-foreground flex-shrink-0" />
         <div>
-          <p className="font-medium">{props.prompt}</p>
-          <p className="text-sm text-muted-foreground mt-1">{props.area}</p>
+          <p className="text-sm">{props.prompt}</p>
+          <p className="text-xs text-muted-foreground mt-1">{props.area}</p>
         </div>
       </div>
       
       {props.tips && props.tips.length > 0 && (
-        <ul className="text-sm text-muted-foreground mb-4 space-y-1 pl-4">
+        <ul className="text-xs text-muted-foreground mb-3 space-y-0.5">
           {props.tips.map((tip, i) => (
-            <li key={i} className="list-disc">{tip}</li>
+            <li key={i}>- {tip}</li>
           ))}
         </ul>
       )}
       
       <button
         onClick={startCamera}
-        className="w-full h-14 rounded-lg bg-foreground text-background flex items-center justify-center gap-2 font-medium active:opacity-90"
+        className="w-full h-11 border bg-foreground text-background flex items-center justify-center gap-2 text-sm active:opacity-90"
       >
-        <Camera className="w-5 h-5" />
-        Take Photo
+        <Camera className="w-4 h-4" />
+        take photo
       </button>
     </div>
   );
 }
 
-// Rating Buttons Component
+// Rating Buttons Component - Terminal style
 function RatingButtonsComponent({ 
   props, 
   emit 
@@ -169,58 +167,58 @@ function RatingButtonsComponent({
   };
 
   return (
-    <div className="rounded-xl border bg-card p-4">
-      <p className="font-medium mb-2">{props.question}</p>
+    <div className="border p-3">
+      <p className="text-sm mb-2">{props.question}</p>
       {props.stepDescription && (
-        <p className="text-sm text-muted-foreground mb-4">{props.stepDescription}</p>
+        <p className="text-xs text-muted-foreground mb-3">{props.stepDescription}</p>
       )}
       
-      <div className="flex gap-3">
+      <div className="flex gap-2">
         <button
           onClick={() => handleSelect('good')}
           disabled={selected !== null}
           className={cn(
-            "flex-1 h-14 rounded-lg border-2 flex items-center justify-center gap-2 font-medium transition-colors",
-            selected === 'good' && "bg-green-500 border-green-500 text-white",
-            selected === null && "active:bg-green-50 border-green-200",
+            "flex-1 h-11 border flex items-center justify-center gap-2 text-sm transition-colors",
+            selected === 'good' && "bg-success text-success-foreground",
+            selected === null && "active:bg-success active:text-success-foreground",
             selected !== null && selected !== 'good' && "opacity-30"
           )}
         >
-          <Check className="w-5 h-5" />
-          Good
+          <Check className="w-4 h-4" />
+          good
         </button>
         <button
           onClick={() => handleSelect('concern')}
           disabled={selected !== null}
           className={cn(
-            "flex-1 h-14 rounded-lg border-2 flex items-center justify-center gap-2 font-medium transition-colors",
-            selected === 'concern' && "bg-amber-500 border-amber-500 text-white",
-            selected === null && "active:bg-amber-50 border-amber-200",
+            "flex-1 h-11 border flex items-center justify-center gap-2 text-sm transition-colors",
+            selected === 'concern' && "bg-warning text-warning-foreground",
+            selected === null && "active:bg-warning active:text-warning-foreground",
             selected !== null && selected !== 'concern' && "opacity-30"
           )}
         >
-          <AlertTriangle className="w-5 h-5" />
-          Concern
+          <AlertTriangle className="w-4 h-4" />
+          concern
         </button>
         <button
           onClick={() => handleSelect('fail')}
           disabled={selected !== null}
           className={cn(
-            "flex-1 h-14 rounded-lg border-2 flex items-center justify-center gap-2 font-medium transition-colors",
-            selected === 'fail' && "bg-red-500 border-red-500 text-white",
-            selected === null && "active:bg-red-50 border-red-200",
+            "flex-1 h-11 border flex items-center justify-center gap-2 text-sm transition-colors",
+            selected === 'fail' && "bg-destructive text-destructive-foreground",
+            selected === null && "active:bg-destructive active:text-destructive-foreground",
             selected !== null && selected !== 'fail' && "opacity-30"
           )}
         >
-          <X className="w-5 h-5" />
-          Fail
+          <X className="w-4 h-4" />
+          fail
         </button>
       </div>
     </div>
   );
 }
 
-// Explanation Request Component
+// Explanation Request Component - Terminal style
 function ExplanationRequestComponent({ 
   props, 
   emit 
@@ -238,53 +236,53 @@ function ExplanationRequestComponent({
   };
 
   return (
-    <div className="rounded-xl border bg-card p-4">
+    <div className="border p-3">
       <div className={cn(
-        "flex items-center gap-2 mb-3 text-sm font-medium",
-        props.rating === 'concern' ? "text-amber-600" : "text-red-600"
+        "flex items-center gap-2 mb-2 text-xs",
+        props.rating === 'concern' ? "text-warning" : "text-destructive"
       )}>
         {props.rating === 'concern' ? (
-          <AlertTriangle className="w-4 h-4" />
+          <AlertTriangle className="w-3 h-3" />
         ) : (
-          <X className="w-4 h-4" />
+          <X className="w-3 h-3" />
         )}
-        {props.rating === 'concern' ? 'Concern Noted' : 'Failure Noted'}
+        {props.rating === 'concern' ? 'concern noted' : 'failure noted'}
       </div>
       
-      <p className="font-medium mb-3">{props.prompt}</p>
+      <p className="text-sm mb-3">{props.prompt}</p>
       
       <div className="relative">
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={props.placeholder || 'Describe the issue...'}
+          placeholder={props.placeholder || 'describe the issue...'}
           rows={3}
-          className="w-full p-3 pr-12 rounded-lg border bg-background resize-none text-base"
+          className="w-full p-3 pr-12 border bg-input resize-none text-sm"
         />
         <button
           onClick={() => setIsRecording(!isRecording)}
           className={cn(
-            "absolute right-2 bottom-2 h-10 w-10 rounded-lg flex items-center justify-center",
-            isRecording ? "bg-red-500 text-white" : "bg-muted"
+            "absolute right-2 bottom-2 h-8 w-8 flex items-center justify-center",
+            isRecording ? "bg-destructive text-destructive-foreground" : "text-muted-foreground"
           )}
         >
-          {isRecording ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+          {isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
         </button>
       </div>
       
       <button
         onClick={handleSubmit}
         disabled={!text.trim()}
-        className="mt-3 w-full h-12 rounded-lg bg-foreground text-background flex items-center justify-center gap-2 font-medium disabled:opacity-50 active:opacity-90"
+        className="mt-2 w-full h-11 border bg-foreground text-background flex items-center justify-center gap-2 text-sm disabled:opacity-50 active:opacity-90"
       >
-        Submit
-        <Send className="w-4 h-4" />
+        submit
+        <Send className="w-3 h-3" />
       </button>
     </div>
   );
 }
 
-// Photo Analysis Component
+// Photo Analysis Component - Terminal style
 function PhotoAnalysisComponent({ 
   props 
 }: { 
@@ -292,18 +290,18 @@ function PhotoAnalysisComponent({
 }) {
   return (
     <div className={cn(
-      "rounded-xl border p-4",
-      props.hasIssues ? "bg-amber-50 border-amber-200" : "bg-card"
+      "border p-3",
+      props.hasIssues && "border-warning"
     )}>
-      <p className="text-sm mb-3">{props.analysis}</p>
+      <p className="text-sm mb-2">{props.analysis}</p>
       
       {props.suggestions.length > 0 && (
-        <div className="mt-3">
-          <p className="text-xs font-medium text-muted-foreground mb-2">What to check:</p>
-          <ul className="space-y-1">
+        <div className="mt-2">
+          <p className="text-xs text-muted-foreground mb-1">check:</p>
+          <ul className="space-y-0.5">
             {props.suggestions.map((s, i) => (
-              <li key={i} className="text-sm flex items-start gap-2">
-                <span className="text-muted-foreground">•</span>
+              <li key={i} className="text-xs flex items-start gap-2">
+                <span className="text-muted-foreground">-</span>
                 {s}
               </li>
             ))}
@@ -314,43 +312,41 @@ function PhotoAnalysisComponent({
   );
 }
 
-// Inspection Summary Component
+// Inspection Summary Component - Terminal style
 function InspectionSummaryComponent({ 
   props 
 }: { 
   props: { itemTitle: string; status: 'good' | 'concern' | 'fail'; notes: string | null; photoCount: number | null };
 }) {
   const statusConfig = {
-    good: { bg: 'bg-green-50', border: 'border-green-200', icon: Check, iconColor: 'text-green-600' },
-    concern: { bg: 'bg-amber-50', border: 'border-amber-200', icon: AlertTriangle, iconColor: 'text-amber-600' },
-    fail: { bg: 'bg-red-50', border: 'border-red-200', icon: X, iconColor: 'text-red-600' },
+    good: { border: 'border-success', icon: Check, iconColor: 'text-success' },
+    concern: { border: 'border-warning', icon: AlertTriangle, iconColor: 'text-warning' },
+    fail: { border: 'border-destructive', icon: X, iconColor: 'text-destructive' },
   };
   
   const config = statusConfig[props.status];
   const Icon = config.icon;
 
   return (
-    <div className={cn("rounded-xl border p-4", config.bg, config.border)}>
+    <div className={cn("border p-3", config.border)}>
       <div className="flex items-center gap-3">
-        <div className={cn("h-10 w-10 rounded-full bg-white flex items-center justify-center", config.iconColor)}>
-          <Icon className="w-5 h-5" />
-        </div>
+        <Icon className={cn("w-4 h-4", config.iconColor)} />
         <div className="flex-1">
-          <p className="font-medium">{props.itemTitle}</p>
-          <p className="text-sm text-muted-foreground capitalize">{props.status}</p>
+          <p className="text-sm">{props.itemTitle}</p>
+          <p className="text-xs text-muted-foreground">{props.status}</p>
         </div>
         {props.photoCount && props.photoCount > 0 && (
           <span className="text-xs text-muted-foreground">{props.photoCount} photo{props.photoCount > 1 ? 's' : ''}</span>
         )}
       </div>
       {props.notes && (
-        <p className="mt-2 text-sm text-muted-foreground">{props.notes}</p>
+        <p className="mt-2 text-xs text-muted-foreground">{props.notes}</p>
       )}
     </div>
   );
 }
 
-// Navigation Suggestion Component
+// Navigation Suggestion Component - Terminal style
 function NavigationSuggestionComponent({ 
   props, 
   emit 
@@ -362,24 +358,24 @@ function NavigationSuggestionComponent({
   emit: (event: string, data?: unknown) => void;
 }) {
   return (
-    <div className="rounded-xl border bg-card p-4">
+    <div className="border p-3">
       {props.message && (
-        <p className="text-sm text-muted-foreground mb-3">{props.message}</p>
+        <p className="text-xs text-muted-foreground mb-2">{props.message}</p>
       )}
       
-      <div className="space-y-2">
+      <div className="space-y-1">
         {props.suggestions.map((s, i) => (
           <button
             key={i}
             onClick={() => emit('press', { zoneId: s.zoneId, itemId: s.itemId })}
-            className="w-full p-3 rounded-lg border flex items-center justify-between active:bg-muted"
+            className="w-full p-2 border flex items-center justify-between text-sm active:bg-muted"
           >
             <div className="text-left">
-              <p className="font-medium">{s.itemTitle}</p>
+              <p>{s.itemTitle}</p>
               <p className="text-xs text-muted-foreground">{s.zoneName}</p>
-              {s.reason && <p className="text-xs text-muted-foreground mt-1">{s.reason}</p>}
+              {s.reason && <p className="text-xs text-muted-foreground mt-0.5">{s.reason}</p>}
             </div>
-            <ChevronRight className="w-5 h-5 text-muted-foreground" />
+            <ChevronRight className="w-4 h-4 text-muted-foreground" />
           </button>
         ))}
       </div>
@@ -387,7 +383,7 @@ function NavigationSuggestionComponent({
   );
 }
 
-// Progress Overview Component
+// Progress Overview Component - Terminal style
 function ProgressOverviewComponent({ 
   props 
 }: { 
@@ -396,45 +392,30 @@ function ProgressOverviewComponent({
   const percentage = Math.round((props.completedItems / props.totalItems) * 100);
   
   return (
-    <div className="rounded-xl border bg-card p-4">
+    <div className="border p-3">
       {props.message && (
-        <p className="text-sm mb-3">{props.message}</p>
+        <p className="text-sm mb-2">{props.message}</p>
       )}
       
       <div className="flex items-center gap-4">
-        <div className="relative h-16 w-16">
-          <svg className="h-16 w-16 -rotate-90" viewBox="0 0 36 36">
-            <path
-              d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="3"
-              className="text-muted"
-            />
-            <path
-              d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="3"
-              strokeDasharray={`${percentage}, 100`}
-              className="text-foreground"
-            />
-          </svg>
-          <div className="absolute inset-0 flex items-center justify-center">
-            <span className="text-sm font-bold">{percentage}%</span>
-          </div>
-        </div>
+        <div className="text-2xl font-medium">{percentage}%</div>
         
         <div className="flex-1 space-y-1">
-          <p className="text-sm">
-            <span className="font-medium">{props.completedItems}</span>
-            <span className="text-muted-foreground"> of {props.totalItems} items</span>
+          <p className="text-xs">
+            <span>{props.completedItems}</span>
+            <span className="text-muted-foreground">/{props.totalItems} items</span>
           </p>
-          {props.concernCount > 0 && (
-            <p className="text-sm text-amber-600">{props.concernCount} concern{props.concernCount > 1 ? 's' : ''}</p>
-          )}
-          {props.failCount > 0 && (
-            <p className="text-sm text-red-600">{props.failCount} failure{props.failCount > 1 ? 's' : ''}</p>
+          <div className="h-1 bg-muted overflow-hidden">
+            <div 
+              className="h-full bg-foreground transition-all"
+              style={{ width: `${percentage}%` }}
+            />
+          </div>
+          {(props.concernCount > 0 || props.failCount > 0) && (
+            <div className="flex gap-3 text-xs">
+              {props.concernCount > 0 && <span className="text-warning">{props.concernCount} concerns</span>}
+              {props.failCount > 0 && <span className="text-destructive">{props.failCount} failures</span>}
+            </div>
           )}
         </div>
       </div>
