@@ -19,7 +19,7 @@
   --secondary: oklch(0.14 0 0);
   --secondary-foreground: oklch(0.92 0.02 145);
   --muted: oklch(0.14 0 0);
-  --muted-foreground: oklch(0.55 0 0);
+  --muted-foreground: oklch(0.70 0 0);
   --accent: oklch(0.14 0 0);
   --accent-foreground: oklch(0.92 0.02 145);
   /* Status colors - terminal style */

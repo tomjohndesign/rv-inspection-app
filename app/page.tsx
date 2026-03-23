@@ -17,7 +17,7 @@ export default function HomePage() {
   const progress = getOverallProgress(allItems);
   
   const handleStart = () => {
-    router.push('/chat');
+    router.push('/inspect');
   };
 
   return (
