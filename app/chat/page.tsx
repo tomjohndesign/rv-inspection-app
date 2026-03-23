@@ -113,7 +113,7 @@ export default function InspectionChatPage() {
     getOverallProgress,
     setCurrentContext,
     addPhoto,
-    setRating,
+    confirmRating,
   } = useChatInspectionStore();
   
   const allItems = ZONES.flatMap(z => z.items.map(item => ({ id: item.id, steps: item.steps })));
@@ -370,21 +370,33 @@ export default function InspectionChatPage() {
   }, [sessionId, messages.length, sendToAPI]);
   
   // Handle rating selection
-  const handleRating = (itemId: string, rating: 'good' | 'concern' | 'fail') => {
-    setRating(itemId, rating);
-    const message = rating === 'good' 
-      ? `[Marked as GOOD]` 
-      : rating === 'concern' 
-        ? `[Marked as CONCERN - please describe the issue]`
-        : `[Marked as FAIL - please describe the issue]`;
+  const handleRating = useCallback((itemId: string, rating: 'good' | 'concern' | 'fail') => {
+    if (isStreaming) return; // Prevent clicks while streaming
     
-    if (rating === 'good') {
-      sendToAPI(message, messages);
-    } else {
-      // For concern/fail, let user type explanation
-      setInputValue('');
-    }
-  };
+    // Store the rating (using step 0 as default for item-level ratings)
+    confirmRating(itemId, 0, rating);
+    
+    // Create user message for this rating
+    const ratingText = rating === 'good' 
+      ? `[Marked as GOOD] The ${itemId} looks good, no issues found.`
+      : rating === 'concern'
+        ? `[Marked as CONCERN] I have a concern about ${itemId}.`
+        : `[Marked as FAIL] There is a problem with ${itemId}.`;
+    
+    const userMessage: Message = {
+      id: generateId(),
+      role: 'user',
+      content: ratingText,
+      timestamp: Date.now(),
+      status: 'complete',
+    };
+    
+    const updatedMessages = [...messages, userMessage];
+    setMessages(updatedMessages);
+    
+    // For good, immediately continue. For concern/fail, AI will ask for details
+    sendToAPI(ratingText, messages);
+  }, [isStreaming, messages, sendToAPI, confirmRating]);
   
   // Render parsed UI element
   const renderUIElement = (ui: ParsedUI, key: string): React.ReactNode => {
@@ -444,31 +456,43 @@ export default function InspectionChatPage() {
         );
         
       case 'RatingButtons':
-        const itemId = (ui.props.itemId as string) || 'unknown';
+        const ratingItemId = (ui.props.itemId as string) || 'unknown';
         return (
-          <div key={key} className="mt-2">
+          <div key={key} className="mt-3 border p-3">
             <p className="text-sm mb-2">{ui.props.question as string}</p>
             {ui.props.stepDescription && (
-              <p className="text-xs text-muted-foreground mb-3">{ui.props.stepDescription as string}</p>
+              <p className="text-xs text-muted-foreground mb-3">Expected: {ui.props.stepDescription as string}</p>
             )}
             <div className="flex gap-2">
               <button
-                onClick={() => handleRating(itemId, 'good')}
-                className="flex-1 h-11 border flex items-center justify-center gap-2 text-sm font-medium active:bg-success active:text-success-foreground"
+                onClick={() => handleRating(ratingItemId, 'good')}
+                disabled={isStreaming}
+                className={cn(
+                  "flex-1 h-12 border-2 flex items-center justify-center gap-2 text-sm font-medium transition-colors",
+                  isStreaming ? "opacity-50 cursor-not-allowed" : "hover:bg-green-500/20 hover:border-green-500 active:bg-green-500 active:text-background"
+                )}
               >
                 <Check className="w-4 h-4" />
                 good
               </button>
               <button
-                onClick={() => handleRating(itemId, 'concern')}
-                className="flex-1 h-11 border flex items-center justify-center gap-2 text-sm font-medium active:bg-warning active:text-warning-foreground"
+                onClick={() => handleRating(ratingItemId, 'concern')}
+                disabled={isStreaming}
+                className={cn(
+                  "flex-1 h-12 border-2 flex items-center justify-center gap-2 text-sm font-medium transition-colors",
+                  isStreaming ? "opacity-50 cursor-not-allowed" : "hover:bg-amber-500/20 hover:border-amber-500 active:bg-amber-500 active:text-background"
+                )}
               >
                 <AlertTriangle className="w-4 h-4" />
                 concern
               </button>
               <button
-                onClick={() => handleRating(itemId, 'fail')}
-                className="flex-1 h-11 border flex items-center justify-center gap-2 text-sm font-medium active:bg-destructive active:text-destructive-foreground"
+                onClick={() => handleRating(ratingItemId, 'fail')}
+                disabled={isStreaming}
+                className={cn(
+                  "flex-1 h-12 border-2 flex items-center justify-center gap-2 text-sm font-medium transition-colors",
+                  isStreaming ? "opacity-50 cursor-not-allowed" : "hover:bg-red-500/20 hover:border-red-500 active:bg-red-500 active:text-background"
+                )}
               >
                 <X className="w-4 h-4" />
                 fail
@@ -477,9 +501,39 @@ export default function InspectionChatPage() {
           </div>
         );
         
+      case 'ExplanationRequest':
+        return (
+          <div key={key} className="border p-3 mt-3">
+            <p className="text-sm mb-2">{ui.props.prompt as string}</p>
+            <p className="text-xs text-muted-foreground mb-3">
+              {ui.props.rating === 'fail' 
+                ? 'Please describe the issue so we can document it for the dealer.' 
+                : 'Please describe what you observed.'}
+            </p>
+            <p className="text-xs text-muted-foreground">Type your response in the input below or use voice.</p>
+          </div>
+        );
+        
+      case 'PhotoAnalysis':
+        return (
+          <div key={key} className="border p-3 mt-3">
+            <p className="text-sm mb-2">{ui.props.analysis as string}</p>
+            {(ui.props.suggestions as string[])?.length > 0 && (
+              <div className="mt-2">
+                <p className="text-xs text-muted-foreground mb-1">Things to check:</p>
+                <ul className="text-xs text-muted-foreground space-y-0.5">
+                  {(ui.props.suggestions as string[]).map((s, i) => (
+                    <li key={i}>- {s}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        );
+        
       case 'NavigationSuggestion':
         return (
-          <div key={key} className="border p-3 mt-2">
+          <div key={key} className="border p-3 mt-3">
             {ui.props.message && (
               <p className="text-xs text-muted-foreground mb-2">{ui.props.message as string}</p>
             )}

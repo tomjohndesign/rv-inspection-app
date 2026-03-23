@@ -7,9 +7,9 @@ import { Terminal, ArrowRight } from 'lucide-react';
 
 export default function HomePage() {
   const router = useRouter();
-  const { sessionId, ratings, getOverallProgress } = useChatInspectionStore();
+  const { sessionId, results, getOverallProgress } = useChatInspectionStore();
   
-  const hasActiveSession = sessionId && Object.keys(ratings).length > 0;
+  const hasActiveSession = sessionId && Object.keys(results || {}).length > 0;
   const totalItems = getTotalItemCount();
   
   // Calculate progress

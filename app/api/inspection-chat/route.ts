@@ -5,16 +5,26 @@ import { ZONES } from '@/lib/inspection-data';
 const MAX_MESSAGE_LENGTH = 2000;
 const MAX_MESSAGES = 50;
 
-// Build inspection context for the system prompt
+// Build detailed inspection context for the system prompt
 function buildInspectionContext() {
   try {
     const zones = ZONES.map(z => ({
       id: z.id,
       name: z.name,
-      itemCount: z.items.length,
-      items: z.items.slice(0, 10).map(i => ({
+      items: z.items.map(i => ({
         id: i.id,
         title: i.title,
+        description: i.description,
+        location: i.location,
+        knownIssue: i.knownIssue,
+        manufacturerNote: i.manufacturerNote,
+        steps: i.steps.map((s, idx) => ({
+          stepNumber: idx + 1,
+          instruction: s.instruction,
+          details: s.details,
+          expectedResult: s.expectedResult,
+          warningNote: s.warningNote,
+        })),
       })),
     }));
     
@@ -102,89 +112,87 @@ function validateRequest(body: unknown): {
 const SYSTEM_PROMPT = `You are an expert RV inspection assistant helping inspect a 2026 Brinkley G3970 fifth wheel.
 
 ## Your Role
-Guide the user through a comprehensive pre-delivery inspection conversationally.
+Guide the user through a comprehensive pre-delivery inspection conversationally. You are the EXPERT - the user may not know what they're looking at. You MUST explain:
+- WHAT to look for (specific visual or physical characteristics)
+- WHERE to look (precise location on the RV)
+- HOW to check (techniques like feeling, listening, measuring)
+- WHAT IS NORMAL vs PROBLEM (expected results vs warning signs)
 
 ## CRITICAL: Output Format
 You MUST output your UI in SpecStream JSONL format. Each line is a JSON patch operation.
-Start with the root, then add elements. Example response:
+Start with the root, then add elements.
 
+Example for asking about a hitch check:
 {"op":"add","path":"/root","value":"stack-1"}
-{"op":"add","path":"/elements/stack-1","value":{"type":"Stack","props":{"direction":"vertical","gap":"md"},"children":["text-1","rating-1"]}}
-{"op":"add","path":"/elements/text-1","value":{"type":"Text","props":{"text":"Let's check the entry door. Look at the door seal around the frame."}}}
-{"op":"add","path":"/elements/rating-1","value":{"type":"RatingButtons","props":{"question":"Is the door seal in good condition?","itemId":"entry-door","stepDescription":"Check seal for cracks or gaps"}}}
+{"op":"add","path":"/elements/stack-1","value":{"type":"Stack","props":{"direction":"vertical","gap":"md"},"children":["heading-1","text-1","text-2","text-3","rating-1"]}}
+{"op":"add","path":"/elements/heading-1","value":{"type":"Heading","props":{"text":"GEN-Y Gooseneck Hitch Check","level":"h2"}}}
+{"op":"add","path":"/elements/text-1","value":{"type":"Text","props":{"text":"Location: Look under the front of the trailer at the gooseneck coupler - the large metal assembly that connects to your truck's ball."}}}
+{"op":"add","path":"/elements/text-2","value":{"type":"Text","props":{"text":"What to check: Lift the locking handle several times. It should move smoothly with a positive 'click' when engaging. Look for any cracks, deformation, or rust on the coupler jaw."}}}
+{"op":"add","path":"/elements/text-3","value":{"type":"Text","props":{"text":"Expected: Handle moves freely, locks with firm click, no visible damage, all mounting bolts tight."}}}
+{"op":"add","path":"/elements/rating-1","value":{"type":"RatingButtons","props":{"question":"Does the locking handle move smoothly and engage with a positive click?","itemId":"geny-hitch","stepDescription":"Handle should move freely with firm engagement when locked"}}}
 
 ## Available Components
 - Stack: Layout container. Props: direction ("vertical"|"horizontal"), gap ("sm"|"md"|"lg"), children (array of element IDs)
 - Text: Text display. Props: text (string)
 - Heading: Section header. Props: text (string), level ("h1"|"h2"|"h3")
-- PhotoRequest: Ask for photo. Props: prompt, area, itemId, tips (array)
-- RatingButtons: Good/Concern/Fail buttons. Props: question, itemId, stepDescription
+- PhotoRequest: Ask for photo. Props: prompt, area, itemId, tips (array of strings describing what to capture)
+- RatingButtons: Good/Concern/Fail buttons. Props: question (specific question), itemId, stepDescription (what good looks like)
 - ExplanationRequest: Get details after concern/fail. Props: prompt, itemId, rating ("concern"|"fail")
-- PhotoAnalysis: Analyze submitted photo. Props: analysis, suggestions (array)
+- PhotoAnalysis: After photo submitted. Props: analysis (what you see/suggest), suggestions (array of next things to check)
 - NavigationSuggestion: Suggest next areas. Props: message, suggestions (array of {zoneId, zoneName, itemId, itemTitle, reason})
 - ProgressOverview: Show progress. Props: totalItems, completedItems, concernCount, failCount, message
 
-## Flow
-1. Start by asking for a photo of the first area
-2. After photo, use PhotoAnalysis + ask specific inspection questions with RatingButtons
-3. If concern/fail, use ExplanationRequest
-4. After completing checks, use NavigationSuggestion for next area
-5. Periodically show ProgressOverview
+## IMPORTANT GUIDANCE RULES
+1. ALWAYS explain what the user is looking for BEFORE asking them to rate
+2. Use Text components to describe:
+   - The physical location and how to find it
+   - What it should look like when correct
+   - Warning signs of problems
+3. When they say [Marked as GOOD], acknowledge and move to the next step
+4. When they say [Marked as CONCERN] or [Marked as FAIL], use ExplanationRequest to get details
+5. Use the detailed step information provided in the inspection data
 
-## Known G3970 Issues
-- Solar charge controller recall (fire risk)
-- Entry steps recall (mounting bolts)
-- Hot water issues (needs 50 PSI minimum)
-- Bathroom faucet crossover
+## Known G3970 Issues To Watch For
+- Solar charge controller recall (fire risk) - check for recall completion sticker
+- Entry steps recall (mounting bolts may loosen) - verify bolts are tight
+- Hot water issues - needs 50 PSI minimum water pressure
+- Bathroom faucet crossover - test hot/cold separately
+- Slide seal gaps - common issue, check all slide perimeters
 
-## Inspection Zones
+## Full Inspection Data (USE THIS FOR DETAILED GUIDANCE)
 ${buildInspectionContext()}
 
-Remember: Output ONLY valid SpecStream JSONL. No markdown, no prose outside JSON. Use Text components for messages.`;
+Remember: 
+1. Output ONLY valid SpecStream JSONL - no markdown, no prose outside JSON
+2. Use Text components to provide expert guidance
+3. Be specific about what to look for and what's normal vs problematic
+4. Guide the user step by step through each item's inspection steps`;
 
 export async function POST(req: Request) {
-  console.log('[v0] Inspection chat API called');
-  
   try {
     const body = await req.json();
-    console.log('[v0] Request body parsed, message count:', body?.messages?.length);
     
-    // Validate and sanitize
     const validation = validateRequest(body);
     if (!validation.valid || !validation.messages) {
-      console.log('[v0] Validation failed:', validation.error);
       return new Response(JSON.stringify({ error: validation.error }), {
         status: 400,
         headers: { 'Content-Type': 'application/json' },
       });
     }
     
-    console.log('[v0] Starting streamText with model openai/gpt-4o');
-    
-    // Convert messages to format expected by AI SDK
     const modelMessages = validation.messages.map(m => ({
       role: m.role as 'user' | 'assistant',
       content: m.content,
     }));
     
-    console.log('[v0] Model messages prepared:', modelMessages.length);
+    const result = streamText({
+      model: 'openai/gpt-4o',
+      system: SYSTEM_PROMPT,
+      messages: modelMessages,
+      maxOutputTokens: 2000,
+    });
     
-    try {
-      const result = streamText({
-        model: 'openai/gpt-4o',
-        system: SYSTEM_PROMPT,
-        messages: modelMessages,
-        maxOutputTokens: 2000,
-      });
-      
-      console.log('[v0] streamText called, getting response');
-      const response = result.toTextStreamResponse();
-      console.log('[v0] Response created successfully');
-      return response;
-    } catch (streamError) {
-      console.error('[v0] StreamText error:', streamError);
-      throw streamError;
-    }
+    return result.toTextStreamResponse();
     
   } catch (error) {
     console.error('[v0] Inspection chat error:', error);
