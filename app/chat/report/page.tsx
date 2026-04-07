@@ -16,7 +16,8 @@ export default function ChatReportPage() {
     dealershipName 
   } = useChatInspectionStore();
   
-  const overall = getOverallProgress();
+  const allItems = ZONES.flatMap(z => z.items.map(item => ({ id: item.id, steps: item.steps })));
+  const overall = getOverallProgress(allItems);
   const percentage = overall.total > 0 ? Math.round((overall.completed / overall.total) * 100) : 0;
   
   // Group results by zone

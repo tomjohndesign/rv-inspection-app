@@ -180,7 +180,7 @@ export default function InspectPage() {
       )}
 
       {/* Main Content */}
-      <main className="flex-1 overflow-y-auto px-4 py-6 pb-48">
+      <main className="flex-1 overflow-y-auto px-4 py-6 pb-64 md:pb-48">
         {/* Zone / Item Breadcrumb */}
         <div className="mb-2">
           <p className="text-xs text-muted-foreground uppercase tracking-wider">
@@ -281,7 +281,7 @@ export default function InspectPage() {
       </main>
 
       {/* Bottom Action Area */}
-      <div className="fixed bottom-0 left-0 right-0 bg-background border-t border-border pb-safe">
+      <div className="fixed bottom-0 left-0 right-0 bg-background border-t border-border pb-safe mb-4 md:mb-0">
         {inputMode === 'none' ? (
           <div className="p-4">
             {/* Rating Buttons */}
