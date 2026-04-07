@@ -53,7 +53,7 @@ function sanitizeInput(input: string): string {
 function parseSpecStream(content: string): ParsedUI | null {
   try {
     const lines = content.trim().split('\n').filter(l => l.trim());
-    const elements: Record<string, { type: string; props: Record<string, unknown>; children?: string[] }> = {};
+    const elements: Record<string, { type: string; props: Record<string, unknown> }> = {};
     let rootId = '';
     
     for (const line of lines) {
@@ -70,10 +70,14 @@ function parseSpecStream(content: string): ParsedUI | null {
       const el = elements[id];
       if (!el) return null;
       
+      // Children can be in props.children (as array of element IDs)
+      const childIds = el.props.children as string[] | undefined;
+      const { children: _, ...propsWithoutChildren } = el.props;
+      
       return {
         type: el.type,
-        props: el.props,
-        children: el.children?.map(childId => buildTree(childId)).filter(Boolean) as ParsedUI[],
+        props: propsWithoutChildren,
+        children: childIds?.map(childId => buildTree(childId)).filter(Boolean) as ParsedUI[],
       };
     };
     
