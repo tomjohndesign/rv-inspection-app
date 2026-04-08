@@ -93,7 +93,6 @@ export default function InspectPage() {
   const [voiceNote, setVoiceNote] = useState('');
   const [flashlightOn, setFlashlightOn] = useState(false);
   const [collapsedZones, setCollapsedZones] = useState<Set<string>>(new Set());
-  const [collapsedItems, setCollapsedItems] = useState<Set<string>>(new Set());
   const [sidebarWidth, setSidebarWidth] = useState(320);
   const [isResizing, setIsResizing] = useState(false);
   const [sidebarDragStart, setSidebarDragStart] = useState(0);
@@ -137,18 +136,12 @@ export default function InspectPage() {
     const currentZoneId = zones[position.zoneIndex]?.id;
     const collapsed = new Set(zones.map(z => z.id).filter(id => id !== currentZoneId));
     setCollapsedZones(collapsed);
-    
-    // Collapse all items except current
-    const allItemIds = zones.flatMap(z => z.items.map(i => i.id));
-    const currentItemId = zones[position.zoneIndex]?.items[position.itemIndex]?.id;
-    setCollapsedItems(new Set(allItemIds.filter(id => id !== currentItemId)));
   }, []);
 
-  // Expand current zone and item when position changes
+  // Expand current zone when position changes
   useEffect(() => {
     const zones = getAllZones();
     const currentZoneId = zones[position.zoneIndex]?.id;
-    const currentItemId = zones[position.zoneIndex]?.items[position.itemIndex]?.id;
     
     if (currentZoneId) {
       setCollapsedZones(prev => {
@@ -157,31 +150,15 @@ export default function InspectPage() {
         return next;
       });
     }
-    if (currentItemId) {
-      setCollapsedItems(prev => {
-        const next = new Set(prev);
-        next.delete(currentItemId);
-        return next;
-      });
-    }
-  }, [position.zoneIndex, position.itemIndex]);
+  }, [position.zoneIndex]);
 
   const toggleZoneCollapse = useCallback((zoneId: string) => {
     setCollapsedZones(prev => {
       const next = new Set(prev);
-      if (next.has(zoneId)) next.delete(zoneId);
-      else next.add(zoneId);
-      return next;
-    });
-  }, []);
-
-const toggleItemCollapse = useCallback((itemId: string) => {
-    setCollapsedItems(prev => {
-      const next = new Set(prev);
-      if (next.has(itemId)) {
-        next.delete(itemId);
+      if (next.has(zoneId)) {
+        next.delete(zoneId);
       } else {
-        next.add(itemId);
+        next.add(zoneId);
       }
       return next;
     });
@@ -571,7 +548,6 @@ const toggleItemCollapse = useCallback((itemId: string) => {
         <div className="flex-1 overflow-y-auto" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
           <style jsx>{`div::-webkit-scrollbar { display: none; }`}</style>
           {zones.map((zone, zoneIdx) => {
-            const isCurrentZone = zoneIdx === position.zoneIndex;
             const isZoneCollapsed = collapsedZones.has(zone.id);
             
             return (
@@ -579,90 +555,104 @@ const toggleItemCollapse = useCallback((itemId: string) => {
                 {/* Zone Header */}
                 <button
                   onClick={() => toggleZoneCollapse(zone.id)}
-                  className={`w-full px-4 py-3 flex items-center gap-2 transition-colors ${
-                    isCurrentZone ? 'bg-secondary/50' : 'hover:bg-secondary/30'
-                  }`}
+                  className="w-full px-4 py-3 flex items-center gap-2 transition-colors hover:bg-secondary/30"
                 >
                   <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform flex-shrink-0 ${
                     isZoneCollapsed ? '-rotate-90' : ''
                   }`} />
-                  <span className={`text-sm font-medium ${isCurrentZone ? 'text-foreground' : 'text-muted-foreground'}`}>
+                  <span className="text-sm font-medium text-foreground min-w-0 truncate">
                     {zone.name.toLowerCase()}
                   </span>
                 </button>
                 
-                {/* Items */}
-                {!isZoneCollapsed && zone.items.map((item, itemIdx) => {
-                  const isCurrentItem = zoneIdx === position.zoneIndex && itemIdx === position.itemIndex;
-                  const isItemCollapsed = collapsedItems.has(item.id);
-                  
-                  return (
-                    <div key={item.id}>
-                      {/* Item Header */}
+                {/* All Steps from all items in this zone - flat structure */}
+                {!isZoneCollapsed && zone.items.map((item, itemIdx) => (
+                  zone.steps ? zone.steps.map((step, stepIdx) => {
+                    const result = getResult(item.id, stepIdx);
+                    const isCurrentStep = zoneIdx === position.zoneIndex && 
+                                         itemIdx === position.itemIndex && 
+                                         stepIdx === position.stepIndex;
+                    
+                    return (
                       <button
-                        onClick={() => toggleItemCollapse(item.id)}
-                        className={`w-full pl-8 pr-4 py-2 flex items-center gap-2 transition-colors ${
-                          isCurrentItem ? 'bg-secondary/30' : 'hover:bg-secondary/20'
+                        key={`${item.id}-${stepIdx}`}
+                        onClick={() => {
+                          setPosition({ zoneIndex: zoneIdx, itemIndex: itemIdx, stepIndex: stepIdx });
+                          setShowSidebar(false);
+                        }}
+                        className={`w-full flex items-center gap-2 px-4 py-2 text-left transition-colors border-b border-border/50 last:border-b-0 ${
+                          isCurrentStep ? 'bg-secondary/30' : 'hover:bg-secondary/20'
                         }`}
                       >
-                        <ChevronDown className={`w-3 h-3 text-muted-foreground transition-transform flex-shrink-0 ${
-                          isItemCollapsed ? '-rotate-90' : ''
-                        }`} />
-                        <span className={`text-sm ${isCurrentItem ? 'text-foreground font-medium' : 'text-muted-foreground'}`}>
-                          {item.title}
+                        <div className="w-4 h-4 flex items-center justify-center flex-shrink-0">
+                          {result ? (
+                            result.rating === 'good' ? (
+                              <Check className="w-3.5 h-3.5 text-green-500" />
+                            ) : result.rating === 'fail' ? (
+                              <X className="w-3.5 h-3.5 text-red-500" />
+                            ) : (
+                              <AlertTriangle className="w-3.5 h-3.5 text-yellow-500" />
+                            )
+                          ) : (
+                            <div className="w-1.5 h-1.5 rounded-full bg-muted-foreground/30" />
+                          )}
+                        </div>
+                        <span className={`text-sm leading-tight min-w-0 ${
+                          result 
+                            ? 'line-through text-muted-foreground/60' 
+                            : isCurrentStep 
+                              ? 'text-foreground font-medium' 
+                              : 'text-muted-foreground'
+                        }`}>
+                          {step.instruction}
                         </span>
                       </button>
-                      
-                      {/* Steps */}
-                      {!isItemCollapsed && (
-                        <div className="pl-12 pr-4 pb-2">
-                          {item.steps.map((step, stepIdx) => {
-                            const result = getResult(item.id, stepIdx);
-                            const isCurrentStep = isCurrentItem && stepIdx === position.stepIndex;
-                            
-                            return (
-                              <button
-                                key={stepIdx}
-                                onClick={() => {
-                                  setPosition({ zoneIndex: zoneIdx, itemIndex: itemIdx, stepIndex: stepIdx });
-                                  setShowSidebar(false);
-                                }}
-                                className={`w-full flex items-center gap-2 py-1.5 px-2 rounded text-left transition-colors ${
-                                  isCurrentStep ? 'bg-secondary' : 'hover:bg-secondary/50'
-                                }`}
-                              >
-                                <div className="w-4 h-4 flex items-center justify-center flex-shrink-0">
-                                  {result ? (
-                                    result.rating === 'good' ? (
-                                      <Check className="w-3.5 h-3.5 text-green-500" />
-                                    ) : result.rating === 'fail' ? (
-                                      <X className="w-3.5 h-3.5 text-red-500" />
-                                    ) : (
-                                      <AlertTriangle className="w-3.5 h-3.5 text-yellow-500" />
-                                    )
-                                  ) : (
-                                    <div className="w-1.5 h-1.5 rounded-full bg-muted-foreground/30" />
-                                  )}
-                                </div>
-                                <span className={`text-sm leading-tight ${
-                                  result 
-                                    ? 'line-through text-muted-foreground/60' 
-                                    : isCurrentStep 
-                                      ? 'text-foreground' 
-                                      : 'text-muted-foreground'
-                                }`}>
-                                  {step.instruction.length > 30 
-                                    ? step.instruction.substring(0, 30) + '...' 
-                                    : step.instruction}
-                                </span>
-                              </button>
-                            );
-                          })}
+                    );
+                  }) : 
+                  // Fallback: show item.steps if zone.steps doesn't exist
+                  item.steps.map((step, stepIdx) => {
+                    const result = getResult(item.id, stepIdx);
+                    const isCurrentStep = zoneIdx === position.zoneIndex && 
+                                         itemIdx === position.itemIndex && 
+                                         stepIdx === position.stepIndex;
+                    
+                    return (
+                      <button
+                        key={`${item.id}-${stepIdx}`}
+                        onClick={() => {
+                          setPosition({ zoneIndex: zoneIdx, itemIndex: itemIdx, stepIndex: stepIdx });
+                          setShowSidebar(false);
+                        }}
+                        className={`w-full flex items-center gap-2 px-4 py-2 text-left transition-colors border-b border-border/50 last:border-b-0 ${
+                          isCurrentStep ? 'bg-secondary/30' : 'hover:bg-secondary/20'
+                        }`}
+                      >
+                        <div className="w-4 h-4 flex items-center justify-center flex-shrink-0">
+                          {result ? (
+                            result.rating === 'good' ? (
+                              <Check className="w-3.5 h-3.5 text-green-500" />
+                            ) : result.rating === 'fail' ? (
+                              <X className="w-3.5 h-3.5 text-red-500" />
+                            ) : (
+                              <AlertTriangle className="w-3.5 h-3.5 text-yellow-500" />
+                            )
+                          ) : (
+                            <div className="w-1.5 h-1.5 rounded-full bg-muted-foreground/30" />
+                          )}
                         </div>
-                      )}
-                    </div>
-                  );
-                })}
+                        <span className={`text-sm leading-tight min-w-0 ${
+                          result 
+                            ? 'line-through text-muted-foreground/60' 
+                            : isCurrentStep 
+                              ? 'text-foreground font-medium' 
+                              : 'text-muted-foreground'
+                        }`}>
+                          {step.instruction}
+                        </span>
+                      </button>
+                    );
+                  })
+                ))}
               </div>
             );
           })}
