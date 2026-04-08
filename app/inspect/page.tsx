@@ -562,7 +562,7 @@ export default function InspectPage() {
     cardTransform = `translate(${exitX}px, -100px) rotate(${exitRotation}deg)`;
     cardOpacity = 0;
   } else if (cardState === 'entering') {
-    cardTransform = 'translate(0, 100px) rotate(0deg)';
+    cardTransform = 'translate(0, 0) scale(0.8)';
     cardOpacity = 0;
   }
   
@@ -919,14 +919,13 @@ export default function InspectPage() {
 
           {/* Card */}
           <div
-            ref={cardRef}
+            key={`${position.zoneIndex}-${position.itemIndex}-${position.stepIndex}`}
+            onMouseDown={handleTouchStart}
+            onMouseMove={handleTouchMove}
+            onMouseUp={handleTouchEnd}
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
-            onMouseDown={handleTouchStart}
-            onMouseMove={isDragging ? handleTouchMove : undefined}
-            onMouseUp={handleTouchEnd}
-            onMouseLeave={isDragging ? handleTouchEnd : undefined}
             className="bg-card border border-border rounded-2xl p-5 flex-1 flex flex-col cursor-grab active:cursor-grabbing touch-none relative z-50 shadow-lg max-w-xl mx-auto w-full min-h-0"
             style={{
               transform: cardTransform,
