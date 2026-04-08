@@ -1,10 +1,19 @@
 export type InspectionStatus = 'pending' | 'good' | 'concern' | 'fail';
 
+// Step types determine how the UI renders:
+// - 'locate': Guidance only, shows "Next" button (no pass/fail)
+// - 'inspect': Visual inspection, shows Pass/Fail buttons
+// - 'action': Requires user to perform action, shows Pass/Fail
+// - 'observe': Listen/watch for something, shows Pass/Fail
+export type StepType = 'locate' | 'inspect' | 'action' | 'observe';
+
 export interface InspectionStep {
   instruction: string;
   details?: string;
   expectedResult?: string;
   warningNote?: string;
+  stepType?: StepType; // If not specified, inferred from instruction
+  referenceImageUrl?: string; // Step-specific image
 }
 
 export interface InspectionItem {
@@ -36,6 +45,57 @@ export interface InspectionResult {
   videos: string[];
   voiceNotes: string[];
   timestamp: number;
+}
+
+// Helper function to infer step type from instruction text
+export function inferStepType(step: InspectionStep): StepType {
+  if (step.stepType) return step.stepType;
+  
+  const instruction = step.instruction.toLowerCase();
+  
+  // Locate steps - guidance only
+  if (instruction.startsWith('locate') || 
+      instruction.startsWith('find') ||
+      instruction.startsWith('note ') ||
+      instruction.startsWith('count ') ||
+      (instruction.startsWith('go ') && !step.expectedResult)) {
+    return 'locate';
+  }
+  
+  // Observe steps - watching/listening
+  if (instruction.startsWith('listen') || 
+      instruction.startsWith('watch') ||
+      instruction.startsWith('observe')) {
+    return 'observe';
+  }
+  
+  // Action steps - doing something
+  if (instruction.startsWith('open') || 
+      instruction.startsWith('close') ||
+      instruction.startsWith('press') ||
+      instruction.startsWith('push') ||
+      instruction.startsWith('pull') ||
+      instruction.startsWith('turn') ||
+      instruction.startsWith('extend') ||
+      instruction.startsWith('retract') ||
+      instruction.startsWith('operate') ||
+      instruction.startsWith('test') ||
+      instruction.startsWith('run') ||
+      instruction.startsWith('perform') ||
+      instruction.startsWith('connect') ||
+      instruction.startsWith('disconnect')) {
+    return 'action';
+  }
+  
+  // Default to inspect for everything else
+  return 'inspect';
+}
+
+// Check if a step requires pass/fail (vs just "Next")
+export function stepRequiresRating(step: InspectionStep): boolean {
+  const type = inferStepType(step);
+  // Locate steps don't need pass/fail, everything else does
+  return type !== 'locate';
 }
 
 // Brinkley Owner's Hub video and manual reference URLs
@@ -74,33 +134,41 @@ export const ZONES: InspectionZone[] = [
           {
             instruction: 'Locate the GEN-Y gooseneck coupler at the front underside of the trailer',
             details: 'The coupler should be centered and visible when looking up from the front',
+            stepType: 'locate',
+            referenceImageUrl: 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=800&h=600&fit=crop',
           },
           {
             instruction: 'Inspect the coupler jaw for any cracks or deformation',
             expectedResult: 'Jaw should be smooth with no visible stress marks, cracks, or wear patterns',
+            stepType: 'inspect',
           },
           {
             instruction: 'Open and close the locking handle several times',
             details: 'Lift the handle to release, then push down firmly to lock',
             expectedResult: 'Handle should move smoothly with positive engagement when locked',
+            stepType: 'action',
           },
           {
             instruction: 'Check that the locking pin engages fully through the handle',
             expectedResult: 'Pin should pass completely through without resistance',
+            stepType: 'inspect',
           },
           {
             instruction: 'Inspect both safety chain anchor points on each side of coupler',
             details: 'These are the D-ring or loop mounts for safety chains',
             expectedResult: 'Anchors should have no cracks, be welded solidly, with no movement when tugged',
+            stepType: 'inspect',
           },
           {
             instruction: 'Check all visible mounting bolts connecting hitch to frame',
             expectedResult: 'Bolts should be tight with no visible rust or corrosion',
             warningNote: 'Loose mounting bolts are a critical safety concern - do not accept delivery',
+            stepType: 'inspect',
           },
           {
             instruction: 'Verify the 7-way electrical plug holder is present and undamaged',
             expectedResult: 'Plug holder should be securely mounted with no broken clips',
+            stepType: 'inspect',
           }
         ]
       },
