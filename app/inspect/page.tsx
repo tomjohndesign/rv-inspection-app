@@ -307,6 +307,7 @@ export default function InspectPage() {
   const handleFail = useCallback(() => {
     triggerHaptic('error');
     setInputMode('fail');
+    setSwipeOffset({ x: 0, y: 0 });
   }, []);
 
   const handleNext = useCallback(() => {
@@ -318,12 +319,14 @@ export default function InspectPage() {
     triggerHaptic('medium');
     setInputMode('chat');
     setChatDragY(0);
+    setSwipeOffset({ x: 0, y: 0 });
   }, []);
 
   const handleCloseChat = useCallback(() => {
     setInputMode('none');
     setChatMessage('');
     setChatDragY(0);
+    setSwipeOffset({ x: 0, y: 0 });
   }, []);
 
   const handleChatTouchStart = useCallback((e: React.TouchEvent) => {
@@ -351,6 +354,7 @@ export default function InspectPage() {
 
   const handleOpenCamera = useCallback(() => {
     triggerHaptic('light');
+    setSwipeOffset({ x: 0, y: 0 });
     fileInputRef.current?.click();
   }, []);
 
