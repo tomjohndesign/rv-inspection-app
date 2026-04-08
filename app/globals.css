@@ -169,3 +169,12 @@
     -webkit-tap-highlight-color: transparent;
   }
 }
+
+/* Hide scrollbars globally but keep functionality */
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+}

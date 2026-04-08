@@ -12,7 +12,6 @@ export default function HomePage() {
   const hasActiveSession = sessionId && Object.keys(results || {}).length > 0;
   const totalItems = getTotalItemCount();
   
-  // Calculate progress
   const allItems = ZONES.flatMap(z => z.items.map(item => ({ id: item.id, steps: item.steps })));
   const progress = getOverallProgress(allItems);
   
@@ -21,70 +20,70 @@ export default function HomePage() {
   };
 
   return (
-    <main className="min-h-screen flex flex-col pt-safe bg-background">
+    <main className="h-[100dvh] flex flex-col bg-background">
       {/* Scrollable Content */}
-      <div className="flex-1 overflow-auto native-scroll px-3 py-6" style={{ paddingBottom: '140px' }}>
+      <div className="flex-1 overflow-auto px-4 py-6" style={{ paddingTop: 'max(env(safe-area-inset-top), 24px)', paddingBottom: '140px', scrollbarWidth: 'none' }}>
         {/* Header */}
         <div className="mb-6">
           <div className="flex items-center gap-2 mb-4">
             <Terminal className="w-5 h-5" />
-            <span className="text-xs text-muted-foreground">rv-inspect v2.0</span>
+            <span className="text-sm text-muted-foreground">rv-inspect v2.0</span>
           </div>
-          <h1 className="text-lg font-medium tracking-tight">G3970 Inspector</h1>
+          <h1 className="text-xl font-semibold tracking-tight">G3970 Inspector</h1>
           <p className="text-sm text-muted-foreground">2026 Brinkley Model G</p>
         </div>
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-2 gap-2 mb-4">
-          <div className="border p-3">
-            <p className="text-2xl font-medium">{ZONES.length}</p>
-            <p className="text-xs text-muted-foreground">zones</p>
+        <div className="grid grid-cols-2 gap-3 mb-4">
+          <div className="border border-border rounded-xl p-4 bg-card">
+            <p className="text-2xl font-semibold">{ZONES.length}</p>
+            <p className="text-sm text-muted-foreground">zones</p>
           </div>
-          <div className="border p-3">
-            <p className="text-2xl font-medium">{totalItems}</p>
-            <p className="text-xs text-muted-foreground">checkpoints</p>
+          <div className="border border-border rounded-xl p-4 bg-card">
+            <p className="text-2xl font-semibold">{totalItems}</p>
+            <p className="text-sm text-muted-foreground">checkpoints</p>
           </div>
         </div>
 
         {/* Config */}
-        <div className="border p-3 mb-4">
-          <p className="text-xs text-muted-foreground mb-2">config:</p>
-          <div className="flex flex-wrap gap-1">
+        <div className="border border-border rounded-xl p-4 mb-4 bg-card">
+          <p className="text-sm text-muted-foreground mb-2">Configuration</p>
+          <div className="flex flex-wrap gap-2">
             {['Queen Master', 'Double Queens', 'MORryde IS', 'Slide Toppers', 'Double Pane', 'GEN-Y Hitch'].map((opt) => (
-              <span key={opt} className="text-xs border px-2 py-0.5">{opt}</span>
+              <span key={opt} className="text-sm border border-border rounded-lg px-2 py-1">{opt}</span>
             ))}
           </div>
         </div>
 
         {/* Recalls */}
-        <div className="border p-3 mb-4">
-          <p className="text-xs text-muted-foreground mb-1">! active recalls:</p>
+        <div className="border border-border rounded-xl p-4 mb-4 bg-card">
+          <p className="text-sm text-muted-foreground mb-1">Active recalls</p>
           <p className="text-sm">Solar controller, entry steps</p>
         </div>
 
         {/* Session Info */}
-        <div className="border p-3 mb-4">
-          <p className="text-xs text-muted-foreground mb-1">inspector:</p>
-          <p className="text-sm">Tom Johnson</p>
-          <p className="text-xs text-muted-foreground mt-2 mb-1">dealer:</p>
+        <div className="border border-border rounded-xl p-4 mb-4 bg-card">
+          <p className="text-sm text-muted-foreground mb-1">Inspector</p>
+          <p className="text-sm mb-3">Tom Johnson</p>
+          <p className="text-sm text-muted-foreground mb-1">Dealer</p>
           <p className="text-sm">ANL RV Sales</p>
         </div>
 
         {/* Active Session Progress */}
         {hasActiveSession && (
-          <div className="border p-3 mb-4">
+          <div className="border border-border rounded-xl p-4 mb-4 bg-card">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-xs text-muted-foreground">progress:</p>
-              <p className="text-xs">{progress.completed}/{progress.total}</p>
+              <p className="text-sm text-muted-foreground">Progress</p>
+              <p className="text-sm font-medium">{progress.completed}/{progress.total}</p>
             </div>
-            <div className="h-1 bg-muted overflow-hidden">
+            <div className="h-1.5 bg-secondary rounded-full overflow-hidden">
               <div 
-                className="h-full bg-foreground transition-all"
+                className="h-full bg-foreground rounded-full transition-all"
                 style={{ width: `${(progress.completed / progress.total) * 100}%` }}
               />
             </div>
             {(progress.concerns > 0 || progress.failures > 0) && (
-              <div className="flex gap-3 mt-2 text-xs">
+              <div className="flex gap-3 mt-2 text-sm">
                 {progress.concerns > 0 && <span className="text-warning">{progress.concerns} concerns</span>}
                 {progress.failures > 0 && <span className="text-destructive">{progress.failures} failures</span>}
               </div>
@@ -92,19 +91,19 @@ export default function HomePage() {
           </div>
         )}
         
-        <p className="text-xs text-muted-foreground">
-          est. time: 4-6 hours
+        <p className="text-sm text-muted-foreground">
+          Estimated time: 4-6 hours
         </p>
       </div>
 
-      {/* Fixed Bottom Action Bar */}
-      <div className="bottom-bar px-3 py-3">
+      {/* Fixed Bottom Action */}
+      <div className="flex-shrink-0 px-4 py-4 border-t border-border bg-background" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)' }}>
         <button 
           onClick={handleStart}
-          className="w-full h-12 border bg-foreground text-background font-medium flex items-center justify-center gap-2 active:opacity-90"
+          className="w-full h-14 border border-border rounded-xl bg-foreground text-background font-medium flex items-center justify-center gap-2 hover:bg-foreground/90 transition-colors"
         >
-          {hasActiveSession ? 'continue' : 'start'} inspection
-          <ArrowRight className="w-4 h-4" />
+          {hasActiveSession ? 'Continue' : 'Start'} inspection
+          <ArrowRight className="w-5 h-5" />
         </button>
       </div>
     </main>

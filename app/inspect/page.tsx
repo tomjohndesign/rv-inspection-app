@@ -16,9 +16,9 @@ import {
   Trash2,
   Pencil,
   ArrowUp,
-  ChevronRight,
   ChevronDown,
   ArrowRight,
+  Home,
 } from 'lucide-react';
 import {
   getInitialPosition,
@@ -31,8 +31,8 @@ import {
   type StepPosition,
   type CurrentStepData,
 } from '@/lib/step-navigator';
-import { useChatInspectionStore, type Rating } from '@/lib/chat-inspection-store';
-import { inferStepType, stepRequiresRating, getImageSearchUrl } from '@/lib/inspection-data';
+import { useChatInspectionStore } from '@/lib/chat-inspection-store';
+import { inferStepType, stepRequiresRating } from '@/lib/inspection-data';
 import Link from 'next/link';
 
 type InputMode = 'none' | 'fail' | 'chat' | 'voice';
@@ -48,18 +48,16 @@ const playSound = (type: 'pass' | 'fail') => {
     gainNode.connect(audioCtx.destination);
     
     if (type === 'pass') {
-      // Pleasant ascending tone
-      oscillator.frequency.setValueAtTime(523.25, audioCtx.currentTime); // C5
-      oscillator.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.1); // E5
-      oscillator.frequency.setValueAtTime(783.99, audioCtx.currentTime + 0.2); // G5
+      oscillator.frequency.setValueAtTime(523.25, audioCtx.currentTime);
+      oscillator.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.1);
+      oscillator.frequency.setValueAtTime(783.99, audioCtx.currentTime + 0.2);
       gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
       gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
       oscillator.start(audioCtx.currentTime);
       oscillator.stop(audioCtx.currentTime + 0.4);
     } else {
-      // Descending tone for fail
-      oscillator.frequency.setValueAtTime(392, audioCtx.currentTime); // G4
-      oscillator.frequency.setValueAtTime(349.23, audioCtx.currentTime + 0.15); // F4
+      oscillator.frequency.setValueAtTime(392, audioCtx.currentTime);
+      oscillator.frequency.setValueAtTime(349.23, audioCtx.currentTime + 0.15);
       gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
       gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
       oscillator.start(audioCtx.currentTime);
@@ -95,12 +93,14 @@ export default function InspectPage() {
   const [voiceNote, setVoiceNote] = useState('');
   const [flashlightOn, setFlashlightOn] = useState(false);
   const [collapsedZones, setCollapsedZones] = useState<Set<string>>(new Set());
+  const [collapsedItems, setCollapsedItems] = useState<Set<string>>(new Set());
   
   // Card animation state
   const [cardState, setCardState] = useState<'idle' | 'swiping' | 'exiting' | 'entering'>('idle');
   const [exitDirection, setExitDirection] = useState<'left' | 'right' | null>(null);
+  const [confirmationColor, setConfirmationColor] = useState<'green' | 'red' | null>(null);
   
-  // Swipe state with resistance
+  // Swipe state
   const [swipeOffset, setSwipeOffset] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -127,18 +127,25 @@ export default function InspectPage() {
     setPhotos([]);
   }, [position]);
 
-  // Initialize collapsed zones - all collapsed except current zone
+  // Initialize collapsed zones - all collapsed except current
   useEffect(() => {
     const zones = getAllZones();
     const currentZoneId = zones[position.zoneIndex]?.id;
     const collapsed = new Set(zones.map(z => z.id).filter(id => id !== currentZoneId));
     setCollapsedZones(collapsed);
-  }, []); // Only on mount
+    
+    // Collapse all items except current
+    const allItemIds = zones.flatMap(z => z.items.map(i => i.id));
+    const currentItemId = zones[position.zoneIndex]?.items[position.itemIndex]?.id;
+    setCollapsedItems(new Set(allItemIds.filter(id => id !== currentItemId)));
+  }, []);
 
-  // Expand current zone when position changes
+  // Expand current zone and item when position changes
   useEffect(() => {
     const zones = getAllZones();
     const currentZoneId = zones[position.zoneIndex]?.id;
+    const currentItemId = zones[position.zoneIndex]?.items[position.itemIndex]?.id;
+    
     if (currentZoneId) {
       setCollapsedZones(prev => {
         const next = new Set(prev);
@@ -146,33 +153,41 @@ export default function InspectPage() {
         return next;
       });
     }
-  }, [position.zoneIndex]);
+    if (currentItemId) {
+      setCollapsedItems(prev => {
+        const next = new Set(prev);
+        next.delete(currentItemId);
+        return next;
+      });
+    }
+  }, [position.zoneIndex, position.itemIndex]);
 
   const toggleZoneCollapse = useCallback((zoneId: string) => {
     setCollapsedZones(prev => {
       const next = new Set(prev);
-      if (next.has(zoneId)) {
-        next.delete(zoneId);
-      } else {
-        next.add(zoneId);
-      }
+      if (next.has(zoneId)) next.delete(zoneId);
+      else next.add(zoneId);
       return next;
     });
   }, []);
 
-  // Initialize session if needed
+  const toggleItemCollapse = useCallback((itemId: string) => {
+    setCollapsedItems(prev => {
+      const next = new Set(prev);
+      if (next.has(itemId)) next.delete(itemId);
+      else next.add(itemId);
+      return next;
+    });
+  }, []);
+
   useEffect(() => {
-    if (!sessionId) {
-      startSession();
-    }
+    if (!sessionId) startSession();
   }, [sessionId, startSession]);
 
-  // Save position to localStorage
   useEffect(() => {
     localStorage.setItem('inspection-position', positionToString(position));
   }, [position]);
 
-  // Restore position from localStorage on mount
   useEffect(() => {
     const saved = localStorage.getItem('inspection-position');
     if (saved) {
@@ -181,30 +196,31 @@ export default function InspectPage() {
     }
   }, []);
 
-  // Check if current step requires rating
   const requiresRating = stepData ? stepRequiresRating(stepData.step) : true;
   const stepType = stepData ? inferStepType(stepData.step) : 'inspect';
 
-  const advanceToNextStep = useCallback((direction: 'left' | 'right', withSound?: 'pass' | 'fail') => {
+  const advanceToNextStep = useCallback((direction: 'left' | 'right', resultType?: 'pass' | 'fail') => {
+    // Set confirmation color for full-screen flash
+    if (resultType) {
+      setConfirmationColor(resultType === 'pass' ? 'green' : 'red');
+      playSound(resultType);
+    }
+    
     setExitDirection(direction);
     setCardState('exiting');
     
-    if (withSound) {
-      playSound(withSound);
-    }
-    
     setTimeout(() => {
+      // Clear confirmation color
+      setConfirmationColor(null);
+      
       const next = getNextPosition(position);
-      if (next) {
-        setPosition(next);
-      }
+      if (next) setPosition(next);
+      
       setCardState('entering');
       setExitDirection(null);
       
-      setTimeout(() => {
-        setCardState('idle');
-      }, 300);
-    }, 500); // Longer pause for confirmation
+      setTimeout(() => setCardState('idle'), 300);
+    }, 600);
   }, [position]);
 
   const handlePass = useCallback(() => {
@@ -220,7 +236,6 @@ export default function InspectPage() {
   }, []);
 
   const handleNext = useCallback(() => {
-    // For locate steps that don't require rating
     triggerHaptic('light');
     advanceToNextStep('right');
   }, [advanceToNextStep]);
@@ -232,7 +247,6 @@ export default function InspectPage() {
 
   const handleOpenCamera = useCallback(() => {
     triggerHaptic('light');
-    // Immediately open camera
     fileInputRef.current?.click();
   }, []);
 
@@ -240,13 +254,11 @@ export default function InspectPage() {
     triggerHaptic('light');
     setInputMode('voice');
     setIsRecording(true);
-    // Start speech recognition
     if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
       const SpeechRecognition = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
       const recognition = new SpeechRecognition();
       recognition.continuous = true;
       recognition.interimResults = true;
-      
       recognition.onresult = (event: any) => {
         let transcript = '';
         for (let i = 0; i < event.results.length; i++) {
@@ -254,7 +266,6 @@ export default function InspectPage() {
         }
         setVoiceNote(transcript);
       };
-      
       recognition.start();
       (window as any).currentRecognition = recognition;
     }
@@ -281,21 +292,23 @@ export default function InspectPage() {
             advanced: [{ torch: !flashlightOn } as MediaTrackConstraints]
           });
           setFlashlightOn(!flashlightOn);
-        } else {
-          alert('Flashlight not available on this device');
         }
       }
-    } catch {
-      alert('Could not access flashlight');
-    }
+    } catch {}
   }, [flashlightOn]);
 
   const handleSubmitFail = useCallback(() => {
     if (!stepData) return;
     confirmRating(stepData.item.id, stepData.position.stepIndex, 'fail', explanation);
-    advanceToNextStep('left', 'fail');
-    setInputMode('none');
-    setExplanation('');
+    setConfirmationColor('red');
+    playSound('fail');
+    
+    setTimeout(() => {
+      setConfirmationColor(null);
+      advanceToNextStep('left');
+      setInputMode('none');
+      setExplanation('');
+    }, 600);
   }, [stepData, explanation, confirmRating, advanceToNextStep]);
 
   const handlePrevious = useCallback(() => {
@@ -324,7 +337,7 @@ export default function InspectPage() {
     setSelectedPhoto(null);
   }, []);
 
-  // Swipe gesture handlers with resistance/stickiness
+  // Swipe handlers - only trigger on release
   const handleTouchStart = useCallback((e: React.TouchEvent | React.MouseEvent) => {
     if (inputMode !== 'none' || cardState !== 'idle') return;
     
@@ -334,7 +347,6 @@ export default function InspectPage() {
     startPos.current = { x: clientX, y: clientY };
     currentPos.current = { x: clientX, y: clientY };
     setIsDragging(true);
-    setCardState('swiping');
   }, [inputMode, cardState]);
 
   const handleTouchMove = useCallback((e: React.TouchEvent | React.MouseEvent) => {
@@ -348,8 +360,8 @@ export default function InspectPage() {
     const rawDeltaX = clientX - startPos.current.x;
     const rawDeltaY = clientY - startPos.current.y;
     
-    // Apply resistance - card moves slower than finger (0.6 multiplier)
-    const resistance = 0.6;
+    // Resistance - card moves slower than finger
+    const resistance = 0.5;
     const deltaX = rawDeltaX * resistance;
     const deltaY = rawDeltaY * resistance;
     
@@ -365,75 +377,60 @@ export default function InspectPage() {
     const absX = Math.abs(rawDeltaX);
     const absY = Math.abs(rawDeltaY);
     
-    const swipeThreshold = 100;
+    const swipeThreshold = 120;
     
-    // Process swipe action
+    // Only process on release, not during drag
     if (absX > swipeThreshold && absX > absY) {
       if (rawDeltaX > 0) {
-        // Swipe right = Pass (or Next for locate steps)
-        if (requiresRating) {
-          handlePass();
-        } else {
-          handleNext();
-        }
+        if (requiresRating) handlePass();
+        else handleNext();
         return;
       } else {
-        // Swipe left = Fail (only for rating steps)
-        if (requiresRating) {
-          handleFail();
-        }
+        if (requiresRating) handleFail();
       }
     } else if (absY > swipeThreshold && absY > absX) {
-      if (rawDeltaY < 0) {
-        // Swipe up = Chat
-        handleOpenChat();
-      } else {
-        // Swipe down = Camera
-        handleOpenCamera();
-      }
+      if (rawDeltaY < 0) handleOpenChat();
+      else handleOpenCamera();
     }
     
-    // Reset swipe state with spring animation
     setSwipeOffset({ x: 0, y: 0 });
-    setCardState('idle');
   }, [isDragging, requiresRating, handlePass, handleNext, handleFail, handleOpenChat, handleOpenCamera]);
 
-  // Get current step result if exists
   const currentResult = stepData ? getResult(stepData.item.id, stepData.position.stepIndex) : undefined;
 
   if (!stepData) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <p className="text-foreground font-sans">Loading inspection data...</p>
+      <div className="h-[100dvh] bg-background flex items-center justify-center">
+        <p className="text-foreground text-base">Loading...</p>
       </div>
     );
   }
 
   const zones = getAllZones();
   
-  // Calculate card transform - rotation center well below card for subtle rotation
-  const rotationFactor = 0.03; // Much more subtle rotation
+  // Card transform
+  const rotationFactor = 0.02;
   const rotation = swipeOffset.x * rotationFactor;
-  let cardTransform = 'translate(0, 0) rotate(0deg) scale(1)';
+  let cardTransform = 'translate(0, 0) rotate(0deg)';
   let cardOpacity = 1;
   
-  if (cardState === 'swiping') {
-    cardTransform = `translate(${swipeOffset.x}px, ${Math.min(swipeOffset.y * 0.3, 0)}px) rotate(${rotation}deg)`;
+  if (isDragging) {
+    cardTransform = `translate(${swipeOffset.x}px, ${Math.min(swipeOffset.y * 0.2, 0)}px) rotate(${rotation}deg)`;
   } else if (cardState === 'exiting') {
-    const exitX = exitDirection === 'right' ? 400 : -400;
-    const exitRotation = exitDirection === 'right' ? 15 : -15;
-    cardTransform = `translate(${exitX}px, -50px) rotate(${exitRotation}deg)`;
+    const exitX = exitDirection === 'right' ? 500 : -500;
+    const exitRotation = exitDirection === 'right' ? 20 : -20;
+    cardTransform = `translate(${exitX}px, -100px) rotate(${exitRotation}deg)`;
     cardOpacity = 0;
   } else if (cardState === 'entering') {
-    cardTransform = 'translate(0, 0) rotate(0deg) scale(1)';
-    cardOpacity = 1;
+    cardTransform = 'translate(0, 100px) rotate(0deg)';
+    cardOpacity = 0;
   }
   
-  // Calculate overlay opacity based on swipe distance
-  const passOpacity = Math.min(Math.max(swipeOffset.x / 100, 0), 0.9);
-  const failOpacity = Math.min(Math.max(-swipeOffset.x / 100, 0), 0.9);
+  // Overlay opacity based on swipe
+  const passOpacity = Math.min(Math.max(swipeOffset.x / 80, 0), 0.8);
+  const failOpacity = Math.min(Math.max(-swipeOffset.x / 80, 0), 0.8);
 
-  // Calculate progress
+  // Progress calculation
   let totalSteps = 0;
   let completedSteps = 0;
   let passedSteps = 0;
@@ -456,19 +453,28 @@ export default function InspectPage() {
   const progressPercent = totalSteps > 0 ? Math.round((completedSteps / totalSteps) * 100) : 0;
 
   return (
-    <div className="h-[100dvh] bg-background flex select-none overflow-hidden">
-      {/* Left Sidebar - Always visible on desktop, drawer on mobile */}
+    <div className="h-[100dvh] bg-background flex select-none overflow-hidden relative">
+      {/* Full-screen confirmation flash */}
+      {confirmationColor && (
+        <div 
+          className={`fixed inset-0 z-[100] pointer-events-none transition-opacity duration-300 ${
+            confirmationColor === 'green' ? 'bg-green-500/30' : 'bg-red-500/30'
+          }`}
+        />
+      )}
+
+      {/* Left Sidebar */}
       <aside className={`
         fixed lg:relative inset-y-0 left-0 z-50
-        w-[300px] bg-card border-r border-border
+        w-[280px] bg-card border-r border-border
         transform transition-transform duration-300 ease-out
         ${showSidebar ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
-        flex flex-col
+        flex flex-col h-full
       `}>
-{/* Sidebar Header */}
-            <div className="flex-shrink-0 px-4 py-4 border-b border-border" style={{ paddingTop: 'max(env(safe-area-inset-top), 16px)' }}>
+        {/* Sidebar Header */}
+        <div className="flex-shrink-0 px-4 py-4 border-b border-border" style={{ paddingTop: 'max(env(safe-area-inset-top), 16px)' }}>
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-foreground font-sans">Inspection Progress</h2>
+            <h2 className="text-base font-semibold text-foreground">Inspection progress</h2>
             <button 
               onClick={() => setShowSidebar(false)}
               className="lg:hidden w-8 h-8 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground transition-colors"
@@ -478,67 +484,77 @@ export default function InspectPage() {
           </div>
         </div>
 
-        {/* Overall Progress */}
+        {/* Progress */}
         <div className="flex-shrink-0 px-4 py-4 border-b border-border">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-sm text-muted-foreground font-sans">Overall Progress</span>
-            <span className="text-sm font-semibold text-foreground font-sans">{progressPercent}%</span>
+            <span className="text-sm text-muted-foreground">Overall</span>
+            <span className="text-sm font-semibold text-foreground">{progressPercent}%</span>
           </div>
-          <div className="h-2 bg-secondary rounded-full overflow-hidden mb-3">
+          <div className="h-1.5 bg-secondary rounded-full overflow-hidden mb-2">
             <div 
               className="h-full bg-foreground rounded-full transition-all duration-300"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
-          <div className="flex items-center gap-3 text-xs font-sans">
+          <div className="flex items-center gap-3 text-sm">
             <span className="text-muted-foreground">{completedSteps}/{totalSteps}</span>
             <span className="text-green-500">{passedSteps} passed</span>
             <span className="text-red-500">{failedSteps} failed</span>
           </div>
         </div>
 
-{/* Zones and Steps List */}
-            <div className="flex-1 overflow-y-auto native-scroll">
-              {zones.map((zone, zoneIdx) => {
-                const isCurrentZone = zoneIdx === position.zoneIndex;
-                const isCollapsed = collapsedZones.has(zone.id);
+        {/* Zones List - scrollable with hidden scrollbar */}
+        <div className="flex-1 overflow-y-auto" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+          <style jsx>{`div::-webkit-scrollbar { display: none; }`}</style>
+          {zones.map((zone, zoneIdx) => {
+            const isCurrentZone = zoneIdx === position.zoneIndex;
+            const isZoneCollapsed = collapsedZones.has(zone.id);
+            
+            return (
+              <div key={zone.id} className="border-b border-border">
+                {/* Zone Header */}
+                <button
+                  onClick={() => toggleZoneCollapse(zone.id)}
+                  className={`w-full px-4 py-3 flex items-center gap-2 transition-colors ${
+                    isCurrentZone ? 'bg-secondary/50' : 'hover:bg-secondary/30'
+                  }`}
+                >
+                  <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform flex-shrink-0 ${
+                    isZoneCollapsed ? '-rotate-90' : ''
+                  }`} />
+                  <span className={`text-sm font-medium ${isCurrentZone ? 'text-foreground' : 'text-muted-foreground'}`}>
+                    {zone.name.toLowerCase()}
+                  </span>
+                </button>
                 
-                return (
-                  <div key={zone.id} className="border-b border-border">
-                    {/* Collapsible Zone Header */}
-                    <button
-                      onClick={() => toggleZoneCollapse(zone.id)}
-                      className={`w-full px-4 py-2.5 flex items-center justify-between transition-colors ${
-                        isCurrentZone ? 'bg-secondary/50' : 'bg-secondary/30 hover:bg-secondary/40'
-                      }`}
-                    >
-                      <p className={`text-xs font-semibold uppercase tracking-wider font-sans ${
-                        isCurrentZone ? 'text-foreground' : 'text-muted-foreground'
-                      }`}>{zone.name}</p>
-                      <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform ${
-                        isCollapsed ? '-rotate-90' : ''
-                      }`} />
-                    </button>
-                    
-                    {/* Collapsible Content */}
-                    {!isCollapsed && zone.items.map((item, itemIdx) => (
-                      <div key={item.id} className="px-3 py-2">
-                        <button
-                          onClick={() => {
-                            setPosition({ zoneIndex: zoneIdx, itemIndex: itemIdx, stepIndex: 0 });
-                            setShowSidebar(false);
-                          }}
-                          className="w-full text-left"
-                        >
-                          <p className="text-sm font-medium text-foreground font-sans">{item.title}</p>
-                        </button>
-                        
-                        <div className="mt-1 space-y-0.5">
+                {/* Items */}
+                {!isZoneCollapsed && zone.items.map((item, itemIdx) => {
+                  const isCurrentItem = zoneIdx === position.zoneIndex && itemIdx === position.itemIndex;
+                  const isItemCollapsed = collapsedItems.has(item.id);
+                  
+                  return (
+                    <div key={item.id}>
+                      {/* Item Header */}
+                      <button
+                        onClick={() => toggleItemCollapse(item.id)}
+                        className={`w-full pl-8 pr-4 py-2 flex items-center gap-2 transition-colors ${
+                          isCurrentItem ? 'bg-secondary/30' : 'hover:bg-secondary/20'
+                        }`}
+                      >
+                        <ChevronDown className={`w-3 h-3 text-muted-foreground transition-transform flex-shrink-0 ${
+                          isItemCollapsed ? '-rotate-90' : ''
+                        }`} />
+                        <span className={`text-sm ${isCurrentItem ? 'text-foreground font-medium' : 'text-muted-foreground'}`}>
+                          {item.title}
+                        </span>
+                      </button>
+                      
+                      {/* Steps */}
+                      {!isItemCollapsed && (
+                        <div className="pl-12 pr-4 pb-2">
                           {item.steps.map((step, stepIdx) => {
                             const result = getResult(item.id, stepIdx);
-                            const isCurrentStep = zoneIdx === position.zoneIndex && 
-                                                 itemIdx === position.itemIndex && 
-                                                 stepIdx === position.stepIndex;
+                            const isCurrentStep = isCurrentItem && stepIdx === position.stepIndex;
                             
                             return (
                               <button
@@ -564,41 +580,49 @@ export default function InspectPage() {
                                     <div className="w-1.5 h-1.5 rounded-full bg-muted-foreground/30" />
                                   )}
                                 </div>
-                                
-                                <span className={`text-xs font-sans flex-1 leading-tight ${
+                                <span className={`text-sm leading-tight ${
                                   result 
                                     ? 'line-through text-muted-foreground/60' 
                                     : isCurrentStep 
-                                      ? 'text-foreground font-medium' 
+                                      ? 'text-foreground' 
                                       : 'text-muted-foreground'
                                 }`}>
-                                  {step.instruction.length > 35 
-                                    ? step.instruction.substring(0, 35) + '...' 
+                                  {step.instruction.length > 30 
+                                    ? step.instruction.substring(0, 30) + '...' 
                                     : step.instruction}
                                 </span>
                               </button>
                             );
                           })}
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                );
-              })}
-            </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
 
         {/* Sidebar Footer */}
-        <div className="flex-shrink-0 px-4 py-4 border-t border-border pb-safe">
+        <div className="flex-shrink-0 px-4 py-4 border-t border-border space-y-2" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 16px)' }}>
+          <Link
+            href="/"
+            className="w-full h-11 flex items-center justify-center gap-2 rounded-xl border border-border text-foreground hover:bg-secondary/50 text-sm transition-colors"
+          >
+            <Home className="w-4 h-4" />
+            <span>Home</span>
+          </Link>
           <Link
             href="/chat/report"
-            className="w-full h-11 flex items-center justify-center rounded-xl bg-foreground text-background hover:bg-foreground/90 font-medium text-sm transition-colors font-sans"
+            className="w-full h-11 flex items-center justify-center rounded-xl bg-foreground text-background hover:bg-foreground/90 text-sm transition-colors"
           >
-            View Report
+            View report
           </Link>
         </div>
       </aside>
 
-      {/* Sidebar Backdrop (mobile only) */}
+      {/* Sidebar Backdrop */}
       {showSidebar && (
         <div 
           className="fixed inset-0 bg-black/60 z-40 lg:hidden"
@@ -607,9 +631,9 @@ export default function InspectPage() {
       )}
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 h-full">
         {/* Header */}
-        <header className="flex-shrink-0 px-4 py-3 flex items-center justify-between" style={{ paddingTop: 'max(env(safe-area-inset-top), 12px)' }}>
+        <header className="flex-shrink-0 px-4 py-3 flex items-center justify-between" style={{ paddingTop: 'max(env(safe-area-inset-top), 16px)' }}>
           <button 
             onClick={() => setShowSidebar(true)}
             className="lg:hidden w-10 h-10 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
@@ -618,8 +642,8 @@ export default function InspectPage() {
           </button>
           
           <div className="text-center flex-1">
-            <p className="text-sm text-muted-foreground font-sans">
-              {stepData.zone.name}
+            <p className="text-sm text-muted-foreground">
+              {stepData.zone.name.toLowerCase()}
             </p>
           </div>
 
@@ -631,50 +655,40 @@ export default function InspectPage() {
           </Link>
         </header>
 
-        {/* Title Section */}
+        {/* Title */}
         <div className="flex-shrink-0 px-4 pb-2">
-          {!stepData.isFirstStep && (
-            <button
-              onClick={handlePrevious}
-              className="flex items-center gap-1 text-muted-foreground hover:text-foreground mb-1 transition-colors"
-            >
-              <ChevronLeft className="w-4 h-4" />
-              <span className="text-sm font-sans">Previous</span>
-            </button>
-          )}
-          
-          <h1 className="text-2xl md:text-3xl font-bold text-foreground leading-tight tracking-tight font-sans">
+          <h1 className="text-2xl font-bold text-foreground leading-tight tracking-tight">
             {stepData.item.title}
           </h1>
-          <p className="text-sm text-muted-foreground mt-0.5 font-sans">
+          <p className="text-sm text-muted-foreground mt-0.5">
             Step {stepData.stepNumber} of {stepData.totalStepsInItem}
           </p>
         </div>
 
-        {/* Main Content - Swipeable Card Area */}
-        <main className="flex-1 px-4 py-2 overflow-hidden relative flex flex-col">
-          {/* Pass/Fail Overlays behind the card */}
+        {/* Card Area */}
+        <main className="flex-1 px-4 py-2 overflow-hidden relative flex flex-col min-h-0">
+          {/* Pass/Fail Overlays */}
           <div 
-            className="absolute inset-0 flex items-center justify-center pointer-events-none z-0 transition-opacity duration-100"
+            className="absolute inset-0 flex items-center justify-center pointer-events-none z-0"
             style={{ opacity: passOpacity }}
           >
             <div className="text-center">
-              <p className="text-6xl font-bold text-green-500 mb-4 font-sans">Pass</p>
-              <Check className="w-24 h-24 text-green-500 mx-auto" strokeWidth={2.5} />
+              <p className="text-5xl font-bold text-green-500 mb-3">Pass</p>
+              <Check className="w-20 h-20 text-green-500 mx-auto" strokeWidth={2.5} />
             </div>
           </div>
           
           <div 
-            className="absolute inset-0 flex items-center justify-center pointer-events-none z-0 transition-opacity duration-100"
+            className="absolute inset-0 flex items-center justify-center pointer-events-none z-0"
             style={{ opacity: failOpacity }}
           >
             <div className="text-center">
-              <p className="text-6xl font-bold text-red-500 mb-4 font-sans">Fail</p>
-              <X className="w-24 h-24 text-red-500 mx-auto" strokeWidth={2.5} />
+              <p className="text-5xl font-bold text-red-500 mb-3">Fail</p>
+              <X className="w-20 h-20 text-red-500 mx-auto" strokeWidth={2.5} />
             </div>
           </div>
 
-          {/* Swipeable Card - grows to fill space */}
+          {/* Card */}
           <div
             ref={cardRef}
             onTouchStart={handleTouchStart}
@@ -684,83 +698,60 @@ export default function InspectPage() {
             onMouseMove={isDragging ? handleTouchMove : undefined}
             onMouseUp={handleTouchEnd}
             onMouseLeave={isDragging ? handleTouchEnd : undefined}
-            className="bg-card border border-border rounded-2xl p-5 flex-1 flex flex-col cursor-grab active:cursor-grabbing touch-none relative z-10 shadow-lg max-w-xl mx-auto w-full"
+            className="bg-card border border-border rounded-2xl p-5 flex-1 flex flex-col cursor-grab active:cursor-grabbing touch-none relative z-10 shadow-lg max-w-xl mx-auto w-full min-h-0"
             style={{
               transform: cardTransform,
-              opacity: cardOpacity,
-              transformOrigin: 'center 150%', // Rotation center well below card
-              transition: cardState === 'swiping' ? 'none' : 'all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)',
+              opacity: cardState === 'entering' ? 1 : cardOpacity,
+              transformOrigin: 'center 200%',
+              transition: isDragging ? 'none' : 'all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)',
             }}
           >
-            {/* Reference Image or Item Image */}
-            {(stepData.step.referenceImageUrl || stepData.item.referenceImageUrl) ? (
-              <div className="mb-4 rounded-xl overflow-hidden bg-secondary/30 aspect-video">
-                <img 
-                  src={stepData.step.referenceImageUrl || stepData.item.referenceImageUrl} 
-                  alt={stepData.item.title}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-            ) : inferStepType(stepData.step) === 'locate' ? (
-              <a
-                href={getImageSearchUrl(stepData.item, stepData.step)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mb-4 rounded-xl bg-secondary/30 aspect-video flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
-              >
-                <span className="text-sm font-sans underline">Search for reference image</span>
-              </a>
-            ) : null}
-
             {/* Location Badge */}
             <div className="flex items-center gap-2 bg-secondary rounded-full px-3 py-2 mb-4 self-start">
               <MapPin className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-              <p className="text-xs text-foreground font-sans">{stepData.item.location}</p>
+              <p className="text-sm text-foreground">{stepData.item.location}</p>
             </div>
 
             {/* Main Instruction */}
-            <h2 className="text-xl md:text-2xl lg:text-3xl font-semibold text-foreground leading-tight mb-3 font-sans">
+            <h2 className="text-xl font-semibold text-foreground leading-tight mb-3">
               {stepData.step.instruction}
             </h2>
 
             {/* Details */}
             {stepData.step.details && (
-              <p className="text-sm md:text-base text-muted-foreground leading-relaxed mb-3 font-sans">
+              <p className="text-sm text-muted-foreground leading-relaxed mb-3">
                 {stepData.step.details}
               </p>
             )}
 
-            {/* Warning Note */}
+            {/* Warning */}
             {stepData.step.warningNote && (
               <div className="flex items-start gap-3 p-3 bg-warning/10 border border-warning/20 rounded-xl mb-3">
                 <AlertTriangle className="w-5 h-5 text-warning mt-0.5 flex-shrink-0" />
-                <p className="text-sm text-warning font-sans">{stepData.step.warningNote}</p>
+                <p className="text-sm text-warning">{stepData.step.warningNote}</p>
               </div>
             )}
 
-            {/* Spacer */}
             <div className="flex-1 min-h-4" />
 
-            {/* Photo Grid */}
+            {/* Photos */}
             {photos.length > 0 && (
-              <div className="mb-4">
-                <div className="grid grid-cols-4 gap-2">
-                  {photos.map((photo, idx) => (
-                    <div 
-                      key={idx} 
-                      className="aspect-square rounded-lg overflow-hidden relative cursor-pointer border border-border"
-                      onClick={() => setSelectedPhoto(photo)}
-                    >
-                      <img src={photo} alt={`Photo ${idx + 1}`} className="w-full h-full object-cover" />
-                    </div>
-                  ))}
-                </div>
+              <div className="mb-4 grid grid-cols-4 gap-2">
+                {photos.map((photo, idx) => (
+                  <div 
+                    key={idx} 
+                    className="aspect-square rounded-lg overflow-hidden relative cursor-pointer border border-border"
+                    onClick={() => setSelectedPhoto(photo)}
+                  >
+                    <img src={photo} alt={`Photo ${idx + 1}`} className="w-full h-full object-cover" />
+                  </div>
+                ))}
               </div>
             )}
 
-            {/* Current Result Badge */}
+            {/* Current Result */}
             {currentResult && (
-              <div className={`inline-flex items-center gap-2 px-3 py-2 mb-4 text-sm rounded-xl self-start font-sans ${
+              <div className={`inline-flex items-center gap-2 px-3 py-2 mb-4 text-sm rounded-xl self-start ${
                 currentResult.rating === 'good' 
                   ? 'bg-green-500/15 text-green-500 border border-green-500/30' 
                   : currentResult.rating === 'concern'
@@ -770,11 +761,11 @@ export default function InspectPage() {
                 {currentResult.rating === 'good' && <Check className="w-4 h-4" />}
                 {currentResult.rating === 'concern' && <AlertTriangle className="w-4 h-4" />}
                 {currentResult.rating === 'fail' && <X className="w-4 h-4" />}
-                <span className="capitalize font-medium">{currentResult.rating}</span>
+                <span className="font-medium">{currentResult.rating}</span>
               </div>
             )}
 
-            {/* Card Action Buttons - grow horizontally */}
+            {/* Card Actions */}
             <div className="flex items-center gap-2 mt-auto pt-3">
               <button 
                 onClick={handleOpenCamera}
@@ -805,7 +796,6 @@ export default function InspectPage() {
             </div>
           </div>
 
-          {/* Hidden file input for camera */}
           <input
             ref={fileInputRef}
             type="file"
@@ -820,56 +810,74 @@ export default function InspectPage() {
         {/* Expected Result */}
         {stepData.step.expectedResult && inputMode === 'none' && (
           <div className="flex-shrink-0 px-4 pb-2 max-w-xl mx-auto w-full">
-            <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1 font-sans">Expected result</p>
-            <p className="text-sm text-foreground font-sans">{stepData.step.expectedResult}</p>
+            <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Expected result</p>
+            <p className="text-sm text-foreground">{stepData.step.expectedResult}</p>
           </div>
         )}
 
-        {/* Bottom Action Area */}
+        {/* Bottom Actions */}
         <div className="flex-shrink-0 px-4 pt-3 max-w-xl mx-auto w-full" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)' }}>
           {inputMode === 'none' ? (
             requiresRating ? (
-              // Pass/Fail buttons for inspection steps
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
+                {/* Previous */}
+                <button
+                  onClick={handlePrevious}
+                  disabled={stepData.isFirstStep}
+                  className="w-14 h-14 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+
+                {/* Fail */}
                 <button
                   onClick={handleFail}
-                  className="flex-1 h-14 flex items-center justify-center gap-2 rounded-xl border border-border text-foreground hover:bg-secondary/50 font-medium transition-colors font-sans"
+                  className="flex-1 h-14 flex items-center justify-center gap-2 rounded-xl border border-border text-foreground hover:bg-secondary/50 transition-colors"
                 >
                   <X className="w-5 h-5" />
                   <span>Fail</span>
                 </button>
 
-                <button
-                  onClick={handleOpenChat}
-                  className="w-14 h-14 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
-                >
-                  <HelpCircle className="w-5 h-5" />
-                </button>
-
+                {/* Pass */}
                 <button
                   onClick={handlePass}
-                  className="flex-1 h-14 flex items-center justify-center gap-2 rounded-xl border border-border text-foreground hover:bg-secondary/50 font-medium transition-colors font-sans"
+                  className="flex-1 h-14 flex items-center justify-center gap-2 rounded-xl border border-border text-foreground hover:bg-secondary/50 transition-colors"
                 >
                   <Check className="w-5 h-5" />
                   <span>Pass</span>
                 </button>
-              </div>
-            ) : (
-              // Next button for locate/guidance steps
-              <div className="flex items-center gap-3">
+
+                {/* Help */}
                 <button
                   onClick={handleOpenChat}
                   className="w-14 h-14 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
                 >
                   <HelpCircle className="w-5 h-5" />
                 </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handlePrevious}
+                  disabled={stepData.isFirstStep}
+                  className="w-14 h-14 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
 
                 <button
                   onClick={handleNext}
-                  className="flex-1 h-14 flex items-center justify-center gap-2 rounded-xl border border-border text-foreground hover:bg-secondary/50 font-medium transition-colors font-sans"
+                  className="flex-1 h-14 flex items-center justify-center gap-2 rounded-xl border border-border text-foreground hover:bg-secondary/50 transition-colors"
                 >
                   <span>Next</span>
                   <ArrowRight className="w-5 h-5" />
+                </button>
+
+                <button
+                  onClick={handleOpenChat}
+                  className="w-14 h-14 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
+                >
+                  <HelpCircle className="w-5 h-5" />
                 </button>
               </div>
             )
@@ -878,7 +886,7 @@ export default function InspectPage() {
               <div className="bg-card border border-border rounded-2xl p-4">
                 <div className="flex items-center gap-3 mb-3">
                   <div className={`w-3 h-3 rounded-full ${isRecording ? 'bg-red-500 animate-pulse' : 'bg-muted'}`} />
-                  <p className="text-sm text-muted-foreground font-sans">
+                  <p className="text-sm text-muted-foreground">
                     {isRecording ? 'Listening...' : 'Voice note recorded'}
                   </p>
                 </div>
@@ -886,66 +894,56 @@ export default function InspectPage() {
                   value={voiceNote}
                   onChange={(e) => setVoiceNote(e.target.value)}
                   placeholder="Transcription will appear here..."
-                  className="w-full min-h-[60px] bg-input border border-border text-foreground placeholder:text-muted-foreground rounded-xl p-3 resize-none font-sans text-sm"
+                  className="w-full min-h-[60px] bg-input border border-border text-foreground placeholder:text-muted-foreground rounded-xl p-3 resize-none text-sm"
                 />
               </div>
-              <div className="flex gap-3">
+              <div className="flex gap-2">
                 <button
-                  onClick={() => {
-                    handleStopVoice();
-                    setInputMode('none');
-                    setVoiceNote('');
-                  }}
-                  className="flex-1 h-14 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground transition-colors font-sans"
+                  onClick={() => { handleStopVoice(); setInputMode('none'); setVoiceNote(''); }}
+                  className="flex-1 h-14 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground transition-colors"
                 >
                   Cancel
                 </button>
                 <button
-                  onClick={() => {
-                    if (isRecording) {
-                      handleStopVoice();
-                    } else {
-                      handleStartVoice();
-                    }
-                  }}
-                  className={`flex-1 h-14 flex items-center justify-center gap-2 rounded-xl font-medium transition-colors font-sans ${
+                  onClick={() => { if (isRecording) handleStopVoice(); else handleStartVoice(); }}
+                  className={`flex-1 h-14 flex items-center justify-center gap-2 rounded-xl transition-colors ${
                     isRecording 
                       ? 'bg-red-500 text-white hover:bg-red-600' 
                       : 'bg-foreground text-background hover:bg-foreground/90'
                   }`}
                 >
                   <Mic className="w-5 h-5" />
-                  {isRecording ? 'Stop' : 'Start Recording'}
+                  {isRecording ? 'Stop' : 'Start recording'}
                 </button>
               </div>
             </div>
           ) : inputMode === 'fail' ? (
             <div className="space-y-3">
               <div className="bg-card border border-border rounded-2xl p-4">
-                <p className="text-sm font-medium mb-2 text-red-500 font-sans">
+                <p className="text-sm font-medium mb-2 text-red-500">
                   What failed? Describe the issue:
                 </p>
                 <textarea
                   value={explanation}
                   onChange={(e) => setExplanation(e.target.value)}
                   placeholder="Be specific about what you observed..."
-                  className="w-full min-h-[80px] bg-input border border-border text-foreground placeholder:text-muted-foreground rounded-xl p-3 resize-none font-sans text-sm"
+                  className="w-full min-h-[80px] bg-input border border-border text-foreground placeholder:text-muted-foreground rounded-xl p-3 resize-none text-sm"
                   autoFocus
                 />
               </div>
-              <div className="flex gap-3">
+              <div className="flex gap-2">
                 <button
                   onClick={() => setInputMode('none')}
-                  className="flex-1 h-14 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground transition-colors font-sans"
+                  className="flex-1 h-14 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleSubmitFail}
-                  className="flex-1 h-14 flex items-center justify-center gap-2 rounded-xl bg-red-500 text-white hover:bg-red-600 font-medium transition-colors font-sans"
+                  className="flex-1 h-14 flex items-center justify-center gap-2 rounded-xl bg-red-500 text-white hover:bg-red-600 transition-colors"
                 >
                   <X className="w-5 h-5" />
-                  Save Failure
+                  Save failure
                 </button>
               </div>
             </div>
@@ -953,16 +951,16 @@ export default function InspectPage() {
         </div>
       </div>
 
-      {/* Chat Bottom Sheet - 70% height */}
+      {/* Chat Sheet - 70% height */}
       {inputMode === 'chat' && (
         <>
           <div 
-            className="fixed inset-0 bg-black/60 z-40 transition-opacity"
+            className="fixed inset-0 bg-black/60 z-40"
             onClick={() => setInputMode('none')}
           />
           
           <div 
-            className="fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border rounded-t-3xl animate-in slide-in-from-bottom duration-300 flex flex-col"
+            className="fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border rounded-t-3xl flex flex-col"
             style={{ height: '70vh' }}
           >
             <div className="flex justify-center pt-3 pb-2">
@@ -972,29 +970,25 @@ export default function InspectPage() {
             <div className="px-4 flex-shrink-0">
               <div className="flex justify-center mb-4">
                 <div className="bg-secondary rounded-full px-4 py-2">
-                  <p className="text-sm text-foreground font-sans">
+                  <p className="text-sm text-foreground">
                     I have a question about the {stepData.item.title}
                   </p>
                 </div>
               </div>
               
-              <p className="text-muted-foreground mb-4 font-sans">What do you need help with?</p>
+              <p className="text-muted-foreground mb-4">What do you need help with?</p>
             </div>
             
-            {/* Chat messages area */}
-            <div className="flex-1 px-4 overflow-y-auto native-scroll">
-              {/* Chat messages would go here */}
-            </div>
+            <div className="flex-1 px-4 overflow-y-auto" style={{ scrollbarWidth: 'none' }} />
             
-            {/* Input */}
-            <div className="px-4 pb-safe flex-shrink-0" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 16px)' }}>
+            <div className="px-4 flex-shrink-0" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 16px)' }}>
               <div className="flex gap-2 items-end">
                 <div className="flex-1 bg-secondary border border-border rounded-xl p-3">
                   <textarea
                     value={chatMessage}
                     onChange={(e) => setChatMessage(e.target.value)}
                     placeholder="Type your question..."
-                    className="w-full bg-transparent text-foreground placeholder:text-muted-foreground resize-none font-sans text-base min-h-[40px]"
+                    className="w-full bg-transparent text-foreground placeholder:text-muted-foreground resize-none text-base min-h-[40px]"
                     rows={1}
                   />
                   <div className="flex items-center justify-between mt-2">
@@ -1003,10 +997,7 @@ export default function InspectPage() {
                     </button>
                     <button 
                       className="w-10 h-10 flex items-center justify-center rounded-xl bg-foreground text-background hover:bg-foreground/90 transition-colors"
-                      onClick={() => {
-                        setInputMode('none');
-                        setChatMessage('');
-                      }}
+                      onClick={() => { setInputMode('none'); setChatMessage(''); }}
                     >
                       <ArrowUp className="w-5 h-5" />
                     </button>
@@ -1018,7 +1009,7 @@ export default function InspectPage() {
         </>
       )}
 
-      {/* Photo Viewer Modal */}
+      {/* Photo Viewer */}
       {selectedPhoto && (
         <>
           <div 
@@ -1027,16 +1018,11 @@ export default function InspectPage() {
           />
           <div className="fixed inset-4 z-50 flex flex-col">
             <div className="flex justify-end gap-2 mb-4">
-              <button 
-                className="w-10 h-10 flex items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors"
-              >
+              <button className="w-10 h-10 flex items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors">
                 <Pencil className="w-5 h-5" />
               </button>
               <button 
-                onClick={() => {
-                  const idx = photos.indexOf(selectedPhoto);
-                  if (idx !== -1) handleDeletePhoto(idx);
-                }}
+                onClick={() => { const idx = photos.indexOf(selectedPhoto); if (idx !== -1) handleDeletePhoto(idx); }}
                 className="w-10 h-10 flex items-center justify-center rounded-full bg-red-500/20 text-red-500 hover:bg-red-500/30 transition-colors"
               >
                 <Trash2 className="w-5 h-5" />
