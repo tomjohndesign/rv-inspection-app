@@ -315,6 +315,7 @@ export default function InspectPage() {
     triggerHaptic('error');
     setInputMode('fail');
     setSwipeOffset({ x: 0, y: 0 });
+    setSeverity(2); // Reset to moderate
   }, []);
 
   const handleNext = useCallback(() => {
@@ -1229,6 +1230,30 @@ export default function InspectPage() {
                   autoFocus
                 />
               </div>
+              
+              {/* Severity Slider */}
+              <div className="bg-card border border-border rounded-2xl p-4">
+                <p className="text-sm font-medium mb-3 text-foreground">
+                  Severity level
+                </p>
+                <div className="space-y-3">
+                  <input
+                    type="range"
+                    min="1"
+                    max="4"
+                    value={severity}
+                    onChange={(e) => setSeverity(Number(e.target.value))}
+                    className="w-full h-2 bg-secondary rounded-full appearance-none cursor-pointer accent-red-500"
+                  />
+                  <div className="flex justify-between text-xs">
+                    <span className={`${severity === 1 ? 'text-yellow-500 font-medium' : 'text-muted-foreground'}`}>Minor</span>
+                    <span className={`${severity === 2 ? 'text-orange-500 font-medium' : 'text-muted-foreground'}`}>Moderate</span>
+                    <span className={`${severity === 3 ? 'text-red-500 font-medium' : 'text-muted-foreground'}`}>Major</span>
+                    <span className={`${severity === 4 ? 'text-red-700 font-medium' : 'text-muted-foreground'}`}>Critical</span>
+                  </div>
+                </div>
+              </div>
+              
               <div className="flex gap-2">
                 <button
                   onClick={() => setInputMode('none')}
