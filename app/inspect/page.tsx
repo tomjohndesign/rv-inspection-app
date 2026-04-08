@@ -16,6 +16,7 @@ import {
   Trash2,
   Pencil,
   ArrowUp,
+  ChevronRight,
 } from 'lucide-react';
 import {
   getInitialPosition,
@@ -53,7 +54,7 @@ export default function InspectPage() {
   const [inputMode, setInputMode] = useState<InputMode>('none');
   const [explanation, setExplanation] = useState('');
   const [chatMessage, setChatMessage] = useState('');
-  const [showZoneNav, setShowZoneNav] = useState(false);
+  const [showDrawer, setShowDrawer] = useState(false);
   const [photos, setPhotos] = useState<string[]>([]);
   const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(false);
@@ -77,6 +78,7 @@ export default function InspectPage() {
     startSession, 
     confirmRating, 
     getResult,
+    results,
   } = useChatInspectionStore();
 
   // Load step data when position changes
@@ -197,10 +199,7 @@ export default function InspectPage() {
     if (prev) setPosition(prev);
   }, [position]);
 
-  const navigateToZone = useCallback((zoneIndex: number) => {
-    setPosition({ zoneIndex, itemIndex: 0, stepIndex: 0 });
-    setShowZoneNav(false);
-  }, []);
+  
 
   const handlePhotoCapture = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -324,7 +323,7 @@ export default function InspectPage() {
       {/* Header */}
       <header className="flex-shrink-0 px-4 py-3 flex items-center justify-between pt-safe">
         <button 
-          onClick={() => setShowZoneNav(!showZoneNav)}
+          onClick={() => setShowDrawer(true)}
           className="w-10 h-10 flex items-center justify-center rounded-lg border border-border/50 text-muted-foreground hover:text-foreground transition-colors"
         >
           <Menu className="w-5 h-5" />
@@ -364,28 +363,7 @@ export default function InspectPage() {
         </p>
       </div>
 
-      {/* Zone Navigation Dropdown */}
-      {showZoneNav && (
-        <>
-          <div 
-            className="fixed inset-0 z-40" 
-            onClick={() => setShowZoneNav(false)} 
-          />
-          <div className="absolute top-20 left-4 right-4 z-50 border border-border bg-card rounded-xl shadow-2xl max-h-64 overflow-y-auto">
-            {zones.map((zone, idx) => (
-              <button
-                key={zone.id}
-                onClick={() => navigateToZone(idx)}
-                className={`w-full text-left px-4 py-3 text-sm font-sans hover:bg-secondary/50 transition-colors border-b border-border/50 last:border-b-0 ${
-                  idx === position.zoneIndex ? 'bg-secondary text-foreground' : 'text-muted-foreground'
-                }`}
-              >
-                {zone.name}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
+      
 
       {/* Main Content - Swipeable Card Area */}
       <main className="flex-1 px-4 py-2 overflow-hidden relative">
@@ -756,6 +734,172 @@ export default function InspectPage() {
             </div>
             <div className="flex-1 flex items-center justify-center">
               <img src={selectedPhoto} alt="Photo detail" className="max-w-full max-h-full object-contain rounded-xl" />
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Progress Drawer - Slides from Right */}
+      {showDrawer && (
+        <>
+          {/* Backdrop */}
+          <div 
+            className="fixed inset-0 bg-black/60 z-50 transition-opacity"
+            onClick={() => setShowDrawer(false)}
+          />
+          
+          {/* Drawer */}
+          <div className="fixed top-0 right-0 bottom-0 w-full max-w-sm bg-background z-50 shadow-2xl animate-in slide-in-from-right duration-300 flex flex-col">
+            {/* Drawer Header */}
+            <div className="flex-shrink-0 px-4 py-4 border-b border-border flex items-center justify-between pt-safe">
+              <h2 className="text-lg font-semibold text-foreground font-sans">Inspection Progress</h2>
+              <button 
+                onClick={() => setShowDrawer(false)}
+                className="w-10 h-10 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Overall Progress */}
+            <div className="flex-shrink-0 px-4 py-4 border-b border-border">
+              {(() => {
+                // Calculate overall progress
+                let totalSteps = 0;
+                let completedSteps = 0;
+                let passedSteps = 0;
+                let failedSteps = 0;
+                
+                zones.forEach(zone => {
+                  zone.items.forEach(item => {
+                    item.steps.forEach((_, stepIdx) => {
+                      totalSteps++;
+                      const result = getResult(item.id, stepIdx);
+                      if (result) {
+                        completedSteps++;
+                        if (result.rating === 'good') passedSteps++;
+                        if (result.rating === 'fail') failedSteps++;
+                      }
+                    });
+                  });
+                });
+                
+                const progressPercent = totalSteps > 0 ? Math.round((completedSteps / totalSteps) * 100) : 0;
+                
+                return (
+                  <>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-sm text-muted-foreground font-sans">Overall Progress</span>
+                      <span className="text-sm font-medium text-foreground font-sans">{progressPercent}%</span>
+                    </div>
+                    <div className="h-2 bg-secondary rounded-full overflow-hidden mb-3">
+                      <div 
+                        className="h-full bg-foreground rounded-full transition-all duration-300"
+                        style={{ width: `${progressPercent}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center gap-4 text-xs text-muted-foreground font-sans">
+                      <span>{completedSteps} of {totalSteps} steps</span>
+                      <span className="text-green-500">{passedSteps} passed</span>
+                      <span className="text-red-500">{failedSteps} failed</span>
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
+
+            {/* Zones and Steps List */}
+            <div className="flex-1 overflow-y-auto">
+              {zones.map((zone, zoneIdx) => (
+                <div key={zone.id} className="border-b border-border">
+                  {/* Zone Header */}
+                  <div className="px-4 py-3 bg-secondary/30">
+                    <p className="text-sm font-medium text-foreground font-sans">{zone.name}</p>
+                  </div>
+                  
+                  {/* Items in Zone */}
+                  {zone.items.map((item, itemIdx) => (
+                    <div key={item.id} className="px-4 py-2">
+                      {/* Item Title */}
+                      <button
+                        onClick={() => {
+                          setPosition({ zoneIndex: zoneIdx, itemIndex: itemIdx, stepIndex: 0 });
+                          setShowDrawer(false);
+                        }}
+                        className="w-full text-left py-1"
+                      >
+                        <p className="text-sm font-medium text-foreground font-sans mb-1">{item.title}</p>
+                      </button>
+                      
+                      {/* Steps */}
+                      <div className="ml-2 space-y-1">
+                        {item.steps.map((step, stepIdx) => {
+                          const result = getResult(item.id, stepIdx);
+                          const isCurrentStep = zoneIdx === position.zoneIndex && 
+                                               itemIdx === position.itemIndex && 
+                                               stepIdx === position.stepIndex;
+                          
+                          return (
+                            <button
+                              key={stepIdx}
+                              onClick={() => {
+                                setPosition({ zoneIndex: zoneIdx, itemIndex: itemIdx, stepIndex: stepIdx });
+                                setShowDrawer(false);
+                              }}
+                              className={`w-full flex items-center gap-2 py-1.5 px-2 rounded-lg text-left transition-colors ${
+                                isCurrentStep ? 'bg-secondary' : 'hover:bg-secondary/50'
+                              }`}
+                            >
+                              {/* Status Icon */}
+                              <div className="w-5 h-5 flex items-center justify-center flex-shrink-0">
+                                {result ? (
+                                  result.rating === 'good' ? (
+                                    <Check className="w-4 h-4 text-green-500" />
+                                  ) : result.rating === 'fail' ? (
+                                    <X className="w-4 h-4 text-red-500" />
+                                  ) : (
+                                    <AlertTriangle className="w-4 h-4 text-yellow-500" />
+                                  )
+                                ) : (
+                                  <div className="w-2 h-2 rounded-full bg-border" />
+                                )}
+                              </div>
+                              
+                              {/* Step Text */}
+                              <span className={`text-xs font-sans flex-1 ${
+                                result 
+                                  ? 'line-through text-muted-foreground' 
+                                  : isCurrentStep 
+                                    ? 'text-foreground font-medium' 
+                                    : 'text-muted-foreground'
+                              }`}>
+                                {step.instruction.length > 40 
+                                  ? step.instruction.substring(0, 40) + '...' 
+                                  : step.instruction}
+                              </span>
+                              
+                              {/* Current indicator */}
+                              {isCurrentStep && (
+                                <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+
+            {/* Drawer Footer */}
+            <div className="flex-shrink-0 px-4 py-4 border-t border-border pb-safe">
+              <Link
+                href="/chat/report"
+                className="w-full h-12 flex items-center justify-center rounded-xl bg-foreground text-background hover:bg-foreground/90 font-medium transition-colors font-sans"
+              >
+                View Report
+              </Link>
             </div>
           </div>
         </>
