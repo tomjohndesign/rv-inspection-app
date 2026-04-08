@@ -16,9 +16,12 @@ import {
   Trash2,
   Pencil,
   ArrowUp,
+  ChevronRight,
   ChevronDown,
   ArrowRight,
   Home,
+  Moon,
+  Sun,
 } from 'lucide-react';
 import {
   getInitialPosition,
@@ -97,6 +100,7 @@ export default function InspectPage() {
   const [isResizing, setIsResizing] = useState(false);
   const [sidebarDragStart, setSidebarDragStart] = useState(0);
   const [sidebarDragOffset, setSidebarDragOffset] = useState(0);
+  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   
   // Card animation state
   const [cardState, setCardState] = useState<'idle' | 'swiping' | 'exiting' | 'entering'>('idle');
@@ -129,6 +133,19 @@ export default function InspectPage() {
     setSwipeOffset({ x: 0, y: 0 });
     setPhotos([]);
   }, [position]);
+
+  // Initialize theme from localStorage or system preference
+  useEffect(() => {
+    const savedTheme = localStorage.getItem('theme') as 'light' | 'dark' | null;
+    if (savedTheme) {
+      setTheme(savedTheme);
+      document.documentElement.classList.toggle('dark', savedTheme === 'dark');
+    } else {
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      setTheme(prefersDark ? 'dark' : 'light');
+      document.documentElement.classList.toggle('dark', prefersDark);
+    }
+  }, []);
 
   // Initialize collapsed zones - all collapsed except current
   useEffect(() => {
@@ -163,6 +180,18 @@ export default function InspectPage() {
       return next;
     });
   }, []);
+
+  const toggleTheme = useCallback(() => {
+    const newTheme = theme === 'dark' ? 'light' : 'dark';
+    setTheme(newTheme);
+    localStorage.setItem('theme', newTheme);
+    document.documentElement.classList.toggle('dark', newTheme === 'dark');
+    
+    // Haptic feedback
+    if ('vibrate' in navigator) {
+      navigator.vibrate(10);
+    }
+  }, [theme]);
 
   // Sidebar resize handlers
   const handleResizeStart = useCallback(() => {
@@ -516,12 +545,21 @@ export default function InspectPage() {
         <div className="flex-shrink-0 px-4 py-4 border-b border-border" style={{ paddingTop: 'max(env(safe-area-inset-top), 16px)' }}>
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-foreground">Inspection progress</h2>
-            <button 
-              onClick={() => setShowSidebar(false)}
-              className="lg:hidden w-8 h-8 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            <div className="flex items-center gap-2">
+              <button 
+                onClick={toggleTheme}
+                className="w-8 h-8 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground transition-colors"
+                aria-label="Toggle theme"
+              >
+                {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+              </button>
+              <button 
+                onClick={() => setShowSidebar(false)}
+                className="lg:hidden w-8 h-8 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
         </div>
 
