@@ -3,41 +3,95 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Terminal-style dark mode aesthetic */
+/* Light mode (default) */
 :root {
-  /* Force dark mode */
-  color-scheme: dark;
+  color-scheme: light dark;
   
+  --background: oklch(0.98 0 0);
+  --foreground: oklch(0.12 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.12 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.12 0 0);
+  --primary: oklch(0.12 0 0);
+  --primary-foreground: oklch(0.98 0 0);
+  --secondary: oklch(0.94 0 0);
+  --secondary-foreground: oklch(0.12 0 0);
+  --muted: oklch(0.94 0 0);
+  --muted-foreground: oklch(0.45 0 0);
+  --accent: oklch(0.94 0 0);
+  --accent-foreground: oklch(0.12 0 0);
+  --success: oklch(0.55 0.2 145);
+  --success-foreground: oklch(0.98 0 0);
+  --warning: oklch(0.65 0.15 85);
+  --warning-foreground: oklch(0.12 0 0);
+  --destructive: oklch(0.55 0.2 25);
+  --destructive-foreground: oklch(0.98 0 0);
+  --border: oklch(0.88 0 0);
+  --input: oklch(0.96 0 0);
+  --ring: oklch(0.12 0 0);
+  --radius: 0.75rem;
+}
+
+/* Dark mode */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: oklch(0.06 0 0);
+    --foreground: oklch(0.95 0 0);
+    --card: oklch(0.11 0 0);
+    --card-foreground: oklch(0.95 0 0);
+    --popover: oklch(0.11 0 0);
+    --popover-foreground: oklch(0.95 0 0);
+    --primary: oklch(0.95 0 0);
+    --primary-foreground: oklch(0.06 0 0);
+    --secondary: oklch(0.16 0 0);
+    --secondary-foreground: oklch(0.95 0 0);
+    --muted: oklch(0.16 0 0);
+    --muted-foreground: oklch(0.55 0 0);
+    --accent: oklch(0.16 0 0);
+    --accent-foreground: oklch(0.95 0 0);
+    --success: oklch(0.65 0.2 145);
+    --success-foreground: oklch(0.06 0 0);
+    --warning: oklch(0.75 0.15 85);
+    --warning-foreground: oklch(0.06 0 0);
+    --destructive: oklch(0.60 0.2 25);
+    --destructive-foreground: oklch(0.95 0 0);
+    --border: oklch(0.22 0 0);
+    --input: oklch(0.13 0 0);
+    --ring: oklch(0.95 0 0);
+  }
+}
+
+/* Manual dark mode class override */
+.dark {
   --background: oklch(0.06 0 0);
-  --foreground: oklch(0.92 0.02 145);
-  --card: oklch(0.09 0 0);
-  --card-foreground: oklch(0.92 0.02 145);
-  --popover: oklch(0.09 0 0);
-  --popover-foreground: oklch(0.92 0.02 145);
-  --primary: oklch(0.92 0.02 145);
+  --foreground: oklch(0.95 0 0);
+  --card: oklch(0.11 0 0);
+  --card-foreground: oklch(0.95 0 0);
+  --popover: oklch(0.11 0 0);
+  --popover-foreground: oklch(0.95 0 0);
+  --primary: oklch(0.95 0 0);
   --primary-foreground: oklch(0.06 0 0);
-  --secondary: oklch(0.14 0 0);
-  --secondary-foreground: oklch(0.92 0.02 145);
-  --muted: oklch(0.14 0 0);
-  --muted-foreground: oklch(0.70 0 0);
-  --accent: oklch(0.14 0 0);
-  --accent-foreground: oklch(0.92 0.02 145);
-  /* Status colors - terminal style */
+  --secondary: oklch(0.16 0 0);
+  --secondary-foreground: oklch(0.95 0 0);
+  --muted: oklch(0.16 0 0);
+  --muted-foreground: oklch(0.55 0 0);
+  --accent: oklch(0.16 0 0);
+  --accent-foreground: oklch(0.95 0 0);
   --success: oklch(0.65 0.2 145);
   --success-foreground: oklch(0.06 0 0);
   --warning: oklch(0.75 0.15 85);
   --warning-foreground: oklch(0.06 0 0);
-  --destructive: oklch(0.55 0.2 25);
-  --destructive-foreground: oklch(0.92 0.02 145);
-  --border: oklch(0.2 0 0);
-  --input: oklch(0.12 0 0);
-  --ring: oklch(0.92 0.02 145);
-  --radius: 0px;
+  --destructive: oklch(0.60 0.2 25);
+  --destructive-foreground: oklch(0.95 0 0);
+  --border: oklch(0.22 0 0);
+  --input: oklch(0.13 0 0);
+  --ring: oklch(0.95 0 0);
 }
 
 @theme inline {
-  --font-sans: 'Geist Mono', 'SF Mono', 'Monaco', 'Inconsolata', monospace;
-  --font-mono: 'Geist Mono', 'SF Mono', 'Monaco', 'Inconsolata', monospace;
+  --font-sans: 'Geist', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Geist Mono', 'SF Mono', monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -61,10 +115,10 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-sm: 0px;
-  --radius-md: 0px;
-  --radius-lg: 0px;
-  --radius-xl: 0px;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
 
 @layer base {
@@ -72,7 +126,7 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground font-mono;
+    @apply bg-background text-foreground font-sans antialiased;
   }
 }
 
@@ -113,23 +167,5 @@
   }
   .no-tap-highlight {
     -webkit-tap-highlight-color: transparent;
-  }
-  /* Sticky bottom bar */
-  .bottom-bar {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    background: var(--background);
-    border-top: 1px solid var(--border);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-  }
-  /* Terminal cursor blink */
-  @keyframes blink {
-    0%, 50% { opacity: 1; }
-    51%, 100% { opacity: 0; }
-  }
-  .cursor-blink {
-    animation: blink 1s step-end infinite;
   }
 }
