@@ -420,10 +420,25 @@ export default function InspectPage() {
     const rawDeltaX = clientX - startPos.current.x;
     const rawDeltaY = clientY - startPos.current.y;
     
-    // Resistance - card moves slower than finger
-    const resistance = 0.5;
-    const deltaX = rawDeltaX * resistance;
-    const deltaY = rawDeltaY * resistance;
+    // Determine primary direction
+    const absX = Math.abs(rawDeltaX);
+    const absY = Math.abs(rawDeltaY);
+    
+    // Lock to vertical movement if dragging up/down
+    let deltaX = 0;
+    let deltaY = 0;
+    
+    if (absY > absX && absY > 30) {
+      // Vertical drag - no horizontal movement
+      const resistance = 0.5;
+      deltaY = rawDeltaY * resistance;
+      deltaX = 0;
+    } else if (absX > absY && absX > 30) {
+      // Horizontal drag
+      const resistance = 0.5;
+      deltaX = rawDeltaX * resistance;
+      deltaY = 0;
+    }
     
     setSwipeOffset({ x: deltaX, y: deltaY });
   }, [isDragging, inputMode]);
@@ -437,7 +452,8 @@ export default function InspectPage() {
     const absX = Math.abs(rawDeltaX);
     const absY = Math.abs(rawDeltaY);
     
-    const swipeThreshold = 120;
+    // Increased threshold for bigger flick/long drag
+    const swipeThreshold = 200;
     
     // Only process on release, not during drag
     if (absX > swipeThreshold && absX > absY) {
@@ -447,12 +463,19 @@ export default function InspectPage() {
         return;
       } else {
         if (requiresRating) handleFail();
+        return;
       }
     } else if (absY > swipeThreshold && absY > absX) {
-      if (rawDeltaY < 0) handleOpenChat();
-      else handleOpenCamera();
+      if (rawDeltaY < 0) {
+        handleOpenChat();
+        return;
+      } else {
+        handleOpenCamera();
+        return;
+      }
     }
     
+    // Reset if threshold not met
     setSwipeOffset({ x: 0, y: 0 });
   }, [isDragging, requiresRating, handlePass, handleNext, handleFail, handleOpenChat, handleOpenCamera]);
 
@@ -486,9 +509,33 @@ export default function InspectPage() {
     cardOpacity = 0;
   }
   
-  // Overlay opacity based on swipe
-  const passOpacity = Math.min(Math.max(swipeOffset.x / 80, 0), 0.8);
-  const failOpacity = Math.min(Math.max(-swipeOffset.x / 80, 0), 0.8);
+  // Overlay opacity and scale based on swipe
+  const horizontalProgress = Math.abs(swipeOffset.x) / 200; // 0 to 1+
+  const passOpacity = Math.min(Math.max(swipeOffset.x / 100, 0), 1);
+  const failOpacity = Math.min(Math.max(-swipeOffset.x / 100, 0), 1);
+  
+  // Scale grows from 0.5 to 1.2 as you drag, pops to 1.3 when locked
+  const isPassLocked = swipeOffset.x > 200;
+  const isFailLocked = swipeOffset.x < -200;
+  const passScale = isPassLocked ? 1.3 : 0.5 + (horizontalProgress * 0.7);
+  const failScale = isFailLocked ? 1.3 : 0.5 + (horizontalProgress * 0.7);
+  
+  // Card fades out as you drag horizontally
+  const cardFadeFromDrag = 1 - Math.min(0.6, horizontalProgress * 0.6);
+  
+  // Vertical drag effects
+  const verticalProgress = Math.abs(swipeOffset.y) / 200;
+  const isDraggingUp = swipeOffset.y < -30 && Math.abs(swipeOffset.y) > Math.abs(swipeOffset.x);
+  const isDraggingDown = swipeOffset.y > 30 && Math.abs(swipeOffset.y) > Math.abs(swipeOffset.x);
+  
+  // Fade buttons when dragging vertically
+  const buttonOpacity = isDraggingUp || isDraggingDown ? Math.max(0, 1 - verticalProgress) : 1;
+  
+  // Show help/camera icons when dragging
+  const helpIconOpacity = isDraggingUp ? Math.min(1, verticalProgress * 2) : 0;
+  const cameraIconOpacity = isDraggingDown ? Math.min(1, verticalProgress * 2) : 0;
+  const helpIconScale = isDraggingUp ? (swipeOffset.y < -200 ? 1.3 : 0.5 + (verticalProgress * 0.7)) : 0.5;
+  const cameraIconScale = isDraggingDown ? (swipeOffset.y > 200 ? 1.3 : 0.5 + (verticalProgress * 0.7)) : 0.5;
 
   // Progress calculation
   let totalSteps = 0;
@@ -770,7 +817,11 @@ export default function InspectPage() {
           {/* Pass/Fail Overlays */}
           <div 
             className="absolute inset-0 flex items-center justify-center pointer-events-none z-0"
-            style={{ opacity: passOpacity }}
+            style={{ 
+              opacity: passOpacity,
+              transform: `scale(${passScale})`,
+              transition: isPassLocked ? 'transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)' : 'none',
+            }}
           >
             <div className="text-center">
               <p className="text-5xl font-bold text-green-500 mb-3">Pass</p>
@@ -780,11 +831,43 @@ export default function InspectPage() {
           
           <div 
             className="absolute inset-0 flex items-center justify-center pointer-events-none z-0"
-            style={{ opacity: failOpacity }}
+            style={{ 
+              opacity: failOpacity,
+              transform: `scale(${failScale})`,
+              transition: isFailLocked ? 'transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)' : 'none',
+            }}
           >
             <div className="text-center">
               <p className="text-5xl font-bold text-red-500 mb-3">Fail</p>
               <X className="w-20 h-20 text-red-500 mx-auto" strokeWidth={2.5} />
+            </div>
+          </div>
+          
+          {/* Help Icon (drag up) */}
+          <div 
+            className="absolute inset-0 flex items-center justify-center pointer-events-none z-0"
+            style={{ 
+              opacity: helpIconOpacity,
+              transform: `scale(${helpIconScale})`,
+            }}
+          >
+            <div className="text-center">
+              <p className="text-5xl font-bold text-foreground mb-3">Help</p>
+              <HelpCircle className="w-20 h-20 text-foreground mx-auto" strokeWidth={2.5} />
+            </div>
+          </div>
+          
+          {/* Camera Icon (drag down) */}
+          <div 
+            className="absolute inset-0 flex items-center justify-center pointer-events-none z-0"
+            style={{ 
+              opacity: cameraIconOpacity,
+              transform: `scale(${cameraIconScale})`,
+            }}
+          >
+            <div className="text-center">
+              <p className="text-5xl font-bold text-foreground mb-3">Camera</p>
+              <Camera className="w-20 h-20 text-foreground mx-auto" strokeWidth={2.5} />
             </div>
           </div>
 
@@ -801,7 +884,7 @@ export default function InspectPage() {
             className="bg-card border border-border rounded-2xl p-5 flex-1 flex flex-col cursor-grab active:cursor-grabbing touch-none relative z-10 shadow-lg max-w-xl mx-auto w-full min-h-0"
             style={{
               transform: cardTransform,
-              opacity: cardState === 'entering' ? 1 : cardOpacity,
+              opacity: cardState === 'entering' ? 1 : (cardState === 'idle' ? cardFadeFromDrag : cardOpacity),
               transformOrigin: 'center 200%',
               transition: isDragging ? 'none' : 'all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)',
             }}
@@ -916,7 +999,14 @@ export default function InspectPage() {
         )}
 
         {/* Bottom Actions */}
-        <div className="flex-shrink-0 px-4 pt-3 max-w-xl mx-auto w-full" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)' }}>
+        <div 
+          className="flex-shrink-0 px-4 pt-3 max-w-xl mx-auto w-full" 
+          style={{ 
+            paddingBottom: 'max(env(safe-area-inset-bottom), 20px)',
+            opacity: buttonOpacity,
+            transition: 'opacity 0.2s',
+          }}
+        >
           {inputMode === 'none' ? (
             requiresRating ? (
               <div className="flex items-center gap-2">
@@ -932,7 +1022,7 @@ export default function InspectPage() {
                 {/* Fail */}
                 <button
                   onClick={handleFail}
-                  className="flex-1 h-14 flex items-center justify-center gap-2 rounded-xl border border-border text-foreground hover:bg-secondary/50 transition-colors"
+                  className="flex-1 h-14 flex items-center justify-center gap-2 rounded-xl border border-red-500/30 text-red-500 hover:bg-red-500/10 transition-colors"
                 >
                   <X className="w-5 h-5" />
                   <span>Fail</span>
@@ -941,7 +1031,7 @@ export default function InspectPage() {
                 {/* Pass */}
                 <button
                   onClick={handlePass}
-                  className="flex-1 h-14 flex items-center justify-center gap-2 rounded-xl border border-border text-foreground hover:bg-secondary/50 transition-colors"
+                  className="flex-1 h-14 flex items-center justify-center gap-2 rounded-xl border border-green-500/30 text-green-500 hover:bg-green-500/10 transition-colors"
                 >
                   <Check className="w-5 h-5" />
                   <span>Pass</span>
