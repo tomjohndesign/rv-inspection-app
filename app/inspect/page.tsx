@@ -1270,26 +1270,26 @@ export default function InspectPage() {
             className="fixed inset-0 bg-black/90 z-50"
             onClick={() => setSelectedPhoto(null)}
           />
-          <div className="fixed inset-4 z-50 flex flex-col">
-            <div className="flex justify-end gap-2 mb-4">
-              <button className="w-10 h-10 flex items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors">
+          <div className="fixed inset-4 z-50 flex flex-col items-center justify-center">
+            <div className="flex-1 flex items-center justify-center w-full">
+              <img src={selectedPhoto} alt="Photo detail" className="max-w-full max-h-[70vh] object-contain rounded-xl" />
+            </div>
+            <div className="flex justify-center gap-3 mt-6">
+              <button className="w-12 h-12 flex items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors">
                 <Pencil className="w-5 h-5" />
               </button>
               <button 
                 onClick={() => { const idx = photos.indexOf(selectedPhoto); if (idx !== -1) handleDeletePhoto(idx); }}
-                className="w-10 h-10 flex items-center justify-center rounded-full bg-red-500/20 text-red-500 hover:bg-red-500/30 transition-colors"
+                className="w-12 h-12 flex items-center justify-center rounded-full bg-red-500/20 text-red-500 hover:bg-red-500/30 transition-colors"
               >
                 <Trash2 className="w-5 h-5" />
               </button>
               <button 
                 onClick={() => setSelectedPhoto(null)}
-                className="w-10 h-10 flex items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors"
+                className="w-12 h-12 flex items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
-            </div>
-            <div className="flex-1 flex items-center justify-center">
-              <img src={selectedPhoto} alt="Photo detail" className="max-w-full max-h-full object-contain rounded-xl" />
             </div>
           </div>
         </>
