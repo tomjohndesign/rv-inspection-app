@@ -106,6 +106,13 @@ export default function InspectPage() {
   const [isDraggingChat, setIsDraggingChat] = useState(false);
   const chatInputRef = useRef<HTMLTextAreaElement>(null);
   
+  // Photo viewer state
+  const [photoViewerState, setPhotoViewerState] = useState<'closed' | 'opening' | 'open' | 'closing'>('closed');
+  const [photoDragY, setPhotoDragY] = useState(0);
+  const [photoDragStart, setPhotoDragStart] = useState(0);
+  const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
+  const photoThumbRects = useRef<Map<string, DOMRect>>(new Map());
+  
   // Card animation state
   const [cardState, setCardState] = useState<'idle' | 'swiping' | 'exiting' | 'entering'>('idle');
   const [exitDirection, setExitDirection] = useState<'left' | 'right' | null>(null);
@@ -443,11 +450,61 @@ export default function InspectPage() {
   const handleDeletePhoto = useCallback((index: number) => {
     setPhotos(prev => prev.filter((_, i) => i !== index));
     setSelectedPhoto(null);
+    setPhotoViewerState('closed');
   }, []);
+
+  const handleOpenPhoto = useCallback((photo: string, e: React.MouseEvent | React.TouchEvent) => {
+    // Capture thumbnail position for zoom animation
+    const target = (e.currentTarget as HTMLElement);
+    const rect = target.getBoundingClientRect();
+    photoThumbRects.current.set(photo, rect);
+    
+    setSelectedPhoto(photo);
+    setPhotoViewerState('opening');
+    setPhotoDragY(0);
+    
+    // Transition to open after a frame
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        setPhotoViewerState('open');
+      });
+    });
+  }, []);
+
+  const handleClosePhoto = useCallback(() => {
+    setPhotoViewerState('closing');
+    setTimeout(() => {
+      setSelectedPhoto(null);
+      setPhotoViewerState('closed');
+      setPhotoDragY(0);
+    }, 300);
+  }, []);
+
+  // Photo viewer swipe to dismiss
+  const handlePhotoTouchStart = useCallback((e: React.TouchEvent) => {
+    setPhotoDragStart(e.touches[0].clientY);
+    setIsDraggingPhoto(true);
+  }, []);
+
+  const handlePhotoTouchMove = useCallback((e: React.TouchEvent) => {
+    if (!isDraggingPhoto) return;
+    const currentY = e.touches[0].clientY;
+    const delta = currentY - photoDragStart;
+    setPhotoDragY(delta);
+  }, [isDraggingPhoto, photoDragStart]);
+
+  const handlePhotoTouchEnd = useCallback(() => {
+    setIsDraggingPhoto(false);
+    if (Math.abs(photoDragY) > 120) {
+      handleClosePhoto();
+    } else {
+      setPhotoDragY(0);
+    }
+  }, [photoDragY, handleClosePhoto]);
 
   // Swipe handlers - only trigger on release
   const handleTouchStart = useCallback((e: React.TouchEvent | React.MouseEvent) => {
-    if (inputMode !== 'none' || cardState !== 'idle') return;
+    if (inputMode !== 'none' || cardState !== 'idle' || selectedPhoto || showSidebar) return;
     
     const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
     const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
@@ -462,7 +519,7 @@ export default function InspectPage() {
   const dragDirection = useRef<'none' | 'horizontal' | 'vertical'>('none');
 
   const handleTouchMove = useCallback((e: React.TouchEvent | React.MouseEvent) => {
-    if (!isDragging || inputMode !== 'none') return;
+    if (!isDragging || inputMode !== 'none' || selectedPhoto || showSidebar) return;
     
     const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
     const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
@@ -969,15 +1026,15 @@ export default function InspectPage() {
             {/* Photos */}
             {photos.length > 0 && (
               <div className="mb-4 grid grid-cols-4 gap-2">
-                {photos.map((photo, idx) => (
-                  <div 
-                    key={idx} 
-                    className="aspect-square rounded-lg overflow-hidden relative cursor-pointer border border-border"
-                    onClick={() => setSelectedPhoto(photo)}
-                  >
-                    <img src={photo} alt={`Photo ${idx + 1}`} className="w-full h-full object-cover" />
-                  </div>
-                ))}
+                  {photos.map((photo, idx) => (
+                    <div
+                      key={idx}
+                      className="aspect-square rounded-lg overflow-hidden relative cursor-pointer border border-border"
+                      onClick={(e) => handleOpenPhoto(photo, e)}
+                    >
+                      <img src={photo} alt={`Photo ${idx + 1}`} className="w-full h-full object-cover" />
+                    </div>
+                  ))}
               </div>
             )}
 
@@ -1267,14 +1324,45 @@ export default function InspectPage() {
       {selectedPhoto && (
         <>
           <div 
-            className="fixed inset-0 bg-black/90 z-50"
-            onClick={() => setSelectedPhoto(null)}
+            className="fixed inset-0 z-[60]"
+            style={{
+              backgroundColor: `rgba(0,0,0,${photoViewerState === 'opening' || photoViewerState === 'closing' 
+                ? 0 
+                : Math.max(0, 0.9 - Math.abs(photoDragY) / 400)})`,
+              transition: isDraggingPhoto ? 'none' : 'background-color 0.3s ease',
+            }}
+            onClick={handleClosePhoto}
           />
-          <div className="fixed inset-4 z-50 flex flex-col items-center justify-center">
-            <div className="flex-1 flex items-center justify-center w-full">
-              <img src={selectedPhoto} alt="Photo detail" className="max-w-full max-h-[70vh] object-contain rounded-xl" />
+          <div 
+            className="fixed inset-0 z-[61] flex flex-col items-center justify-center pointer-events-none"
+            style={{
+              transform: `translateY(${photoDragY}px)`,
+              opacity: Math.max(0.2, 1 - Math.abs(photoDragY) / 400),
+              transition: isDraggingPhoto ? 'none' : 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+            }}
+            onTouchStart={(e) => { e.stopPropagation(); handlePhotoTouchStart(e); }}
+            onTouchMove={(e) => { e.stopPropagation(); handlePhotoTouchMove(e); }}
+            onTouchEnd={(e) => { e.stopPropagation(); handlePhotoTouchEnd(); }}
+          >
+            <div className="flex-1 flex items-center justify-center w-full px-4 pointer-events-auto">
+              <img 
+                src={selectedPhoto} 
+                alt="Photo detail" 
+                className="max-w-full max-h-[70vh] object-contain rounded-xl"
+                style={{
+                  transform: photoViewerState === 'opening' ? 'scale(0.3)' : photoViewerState === 'closing' ? 'scale(0.3)' : 'scale(1)',
+                  opacity: photoViewerState === 'opening' ? 0 : photoViewerState === 'closing' ? 0 : 1,
+                  transition: 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease',
+                }}
+              />
             </div>
-            <div className="flex justify-center gap-3 mt-6">
+            <div 
+              className="flex justify-center gap-3 mt-6 pb-8 pointer-events-auto"
+              style={{
+                opacity: photoViewerState === 'open' && !isDraggingPhoto ? 1 : 0,
+                transition: 'opacity 0.2s ease',
+              }}
+            >
               <button className="w-12 h-12 flex items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors">
                 <Pencil className="w-5 h-5" />
               </button>
@@ -1285,7 +1373,7 @@ export default function InspectPage() {
                 <Trash2 className="w-5 h-5" />
               </button>
               <button 
-                onClick={() => setSelectedPhoto(null)}
+                onClick={handleClosePhoto}
                 className="w-12 h-12 flex items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors"
               >
                 <X className="w-5 h-5" />
