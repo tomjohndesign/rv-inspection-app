@@ -794,7 +794,7 @@ export default function InspectPage() {
         <header className="flex-shrink-0 px-4 py-3 flex items-center justify-between" style={{ paddingTop: 'max(env(safe-area-inset-top), 16px)' }}>
           <button 
             onClick={() => setShowSidebar(true)}
-            className="lg:hidden w-10 h-10 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
+            className="lg:hidden w-10 h-10 flex items-center justify-center rounded-xl text-white hover:bg-secondary/50 transition-colors"
           >
             <Menu className="w-5 h-5" />
           </button>
@@ -824,62 +824,51 @@ export default function InspectPage() {
         </div>
 
         {/* Card Area */}
-        <main className="flex-1 px-4 py-2 overflow-hidden relative flex flex-col min-h-0">
-          {/* Pass/Fail Overlays */}
+        <main className="flex-1 px-4 py-2 overflow-visible relative flex flex-col min-h-0">
+          {/* Pass Overlay - Right Edge */}
           <div 
-            className="absolute inset-0 flex items-center justify-center pointer-events-none z-0"
+            className="absolute top-1/2 right-8 -translate-y-1/2 pointer-events-none z-0"
             style={{ 
               opacity: passOpacity,
-              transform: `scale(${passScale})`,
+              transform: `translateY(-50%) scale(${passScale})`,
               transition: isPassLocked ? 'transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)' : 'none',
             }}
           >
-            <div className="text-center">
-              <p className="text-5xl font-bold text-green-500 mb-3">Pass</p>
-              <Check className="w-20 h-20 text-green-500 mx-auto" strokeWidth={2.5} />
-            </div>
+            <Check className="w-24 h-24 text-green-500" strokeWidth={2.5} />
           </div>
           
+          {/* Fail Overlay - Left Edge */}
           <div 
-            className="absolute inset-0 flex items-center justify-center pointer-events-none z-0"
+            className="absolute top-1/2 left-8 -translate-y-1/2 pointer-events-none z-0"
             style={{ 
               opacity: failOpacity,
-              transform: `scale(${failScale})`,
+              transform: `translateY(-50%) scale(${failScale})`,
               transition: isFailLocked ? 'transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)' : 'none',
             }}
           >
-            <div className="text-center">
-              <p className="text-5xl font-bold text-red-500 mb-3">Fail</p>
-              <X className="w-20 h-20 text-red-500 mx-auto" strokeWidth={2.5} />
-            </div>
+            <X className="w-24 h-24 text-red-500" strokeWidth={2.5} />
           </div>
           
-          {/* Help Icon (drag up) */}
+          {/* Help Icon - Top Edge */}
           <div 
-            className="absolute inset-0 flex items-center justify-center pointer-events-none z-0"
+            className="absolute top-8 left-1/2 -translate-x-1/2 pointer-events-none z-0"
             style={{ 
               opacity: helpIconOpacity,
-              transform: `scale(${helpIconScale})`,
+              transform: `translateX(-50%) scale(${helpIconScale})`,
             }}
           >
-            <div className="text-center">
-              <p className="text-5xl font-bold text-foreground mb-3">Help</p>
-              <HelpCircle className="w-20 h-20 text-foreground mx-auto" strokeWidth={2.5} />
-            </div>
+            <HelpCircle className="w-24 h-24 text-foreground" strokeWidth={2.5} />
           </div>
           
-          {/* Camera Icon (drag down) */}
+          {/* Camera Icon - Bottom Edge */}
           <div 
-            className="absolute inset-0 flex items-center justify-center pointer-events-none z-0"
+            className="absolute bottom-8 left-1/2 -translate-x-1/2 pointer-events-none z-0"
             style={{ 
               opacity: cameraIconOpacity,
-              transform: `scale(${cameraIconScale})`,
+              transform: `translateX(-50%) scale(${cameraIconScale})`,
             }}
           >
-            <div className="text-center">
-              <p className="text-5xl font-bold text-foreground mb-3">Camera</p>
-              <Camera className="w-20 h-20 text-foreground mx-auto" strokeWidth={2.5} />
-            </div>
+            <Camera className="w-24 h-24 text-foreground" strokeWidth={2.5} />
           </div>
 
           {/* Card */}
@@ -892,7 +881,7 @@ export default function InspectPage() {
             onMouseMove={isDragging ? handleTouchMove : undefined}
             onMouseUp={handleTouchEnd}
             onMouseLeave={isDragging ? handleTouchEnd : undefined}
-            className="bg-card border border-border rounded-2xl p-5 flex-1 flex flex-col cursor-grab active:cursor-grabbing touch-none relative z-10 shadow-lg max-w-xl mx-auto w-full min-h-0"
+            className="bg-card border border-border rounded-2xl p-5 flex-1 flex flex-col cursor-grab active:cursor-grabbing touch-none relative z-50 shadow-lg max-w-xl mx-auto w-full min-h-0"
             style={{
               transform: cardTransform,
               opacity: cardState === 'entering' ? 1 : (cardState === 'idle' ? cardFadeFromDrag : cardOpacity),
@@ -959,35 +948,7 @@ export default function InspectPage() {
               </div>
             )}
 
-            {/* Card Actions */}
-            <div className="flex items-center gap-2 mt-auto pt-3">
-              <button 
-                onClick={handleOpenCamera}
-                className="flex-1 h-12 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
-              >
-                <Camera className="w-5 h-5" />
-              </button>
-              <button 
-                onClick={handleStartVoice}
-                className={`flex-1 h-12 flex items-center justify-center rounded-xl border transition-colors ${
-                  isRecording 
-                    ? 'border-red-500 bg-red-500/10 text-red-500 animate-pulse' 
-                    : 'border-border text-muted-foreground hover:text-foreground hover:bg-secondary/50'
-                }`}
-              >
-                <Mic className="w-5 h-5" />
-              </button>
-              <button 
-                onClick={handleToggleFlashlight}
-                className={`flex-1 h-12 flex items-center justify-center rounded-xl border transition-colors ${
-                  flashlightOn 
-                    ? 'border-yellow-500 bg-yellow-500/10 text-yellow-500' 
-                    : 'border-border text-muted-foreground hover:text-foreground hover:bg-secondary/50'
-                }`}
-              >
-                <Flashlight className="w-5 h-5" />
-              </button>
-            </div>
+
           </div>
 
           <input
@@ -1009,6 +970,38 @@ export default function InspectPage() {
           </div>
         )}
 
+        {/* Footer Controls */}
+        <div className="flex-shrink-0 px-4 pb-3 max-w-xl mx-auto w-full">
+          <div className="flex items-center justify-center gap-6">
+            <button 
+              onClick={handleOpenCamera}
+              className="w-12 h-12 flex items-center justify-center text-white hover:text-white/80 transition-colors"
+            >
+              <Camera className="w-6 h-6" />
+            </button>
+            <button 
+              onClick={handleStartVoice}
+              className={`w-12 h-12 flex items-center justify-center transition-colors ${
+                isRecording 
+                  ? 'text-red-500 animate-pulse' 
+                  : 'text-white hover:text-white/80'
+              }`}
+            >
+              <Mic className="w-6 h-6" />
+            </button>
+            <button 
+              onClick={handleToggleFlashlight}
+              className={`w-12 h-12 flex items-center justify-center transition-colors ${
+                flashlightOn 
+                  ? 'text-yellow-500' 
+                  : 'text-white hover:text-white/80'
+              }`}
+            >
+              <Flashlight className="w-6 h-6" />
+            </button>
+          </div>
+        </div>
+
         {/* Bottom Actions */}
         <div 
           className="flex-shrink-0 px-4 pt-3 max-w-xl mx-auto w-full" 
@@ -1025,7 +1018,7 @@ export default function InspectPage() {
                 <button
                   onClick={handlePrevious}
                   disabled={stepData.isFirstStep}
-                  className="w-14 h-14 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                  className="w-14 h-14 flex items-center justify-center rounded-xl border border-border text-white hover:bg-secondary/50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </button>
@@ -1035,8 +1028,7 @@ export default function InspectPage() {
                   onClick={handleFail}
                   className="flex-1 h-14 flex items-center justify-center gap-2 rounded-xl border border-red-500/30 text-red-500 hover:bg-red-500/10 transition-colors"
                 >
-                  <X className="w-5 h-5" />
-                  <span>Fail</span>
+                  <X className="w-6 h-6" />
                 </button>
 
                 {/* Pass */}
@@ -1044,14 +1036,13 @@ export default function InspectPage() {
                   onClick={handlePass}
                   className="flex-1 h-14 flex items-center justify-center gap-2 rounded-xl border border-green-500/30 text-green-500 hover:bg-green-500/10 transition-colors"
                 >
-                  <Check className="w-5 h-5" />
-                  <span>Pass</span>
+                  <Check className="w-6 h-6" />
                 </button>
 
                 {/* Help */}
                 <button
                   onClick={handleOpenChat}
-                  className="w-14 h-14 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
+                  className="w-14 h-14 flex items-center justify-center rounded-xl border border-border text-white hover:bg-secondary/50 transition-colors"
                 >
                   <HelpCircle className="w-5 h-5" />
                 </button>
@@ -1074,12 +1065,12 @@ export default function InspectPage() {
                   <ArrowRight className="w-5 h-5" />
                 </button>
 
-                <button
-                  onClick={handleOpenChat}
-                  className="w-14 h-14 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
-                >
-                  <HelpCircle className="w-5 h-5" />
-                </button>
+          <button 
+            onClick={handleOpenChat}
+            className="w-10 h-10 flex items-center justify-center rounded-xl text-white hover:bg-secondary/50 transition-colors"
+          >
+            <MessageCircle className="w-5 h-5" />
+          </button>
               </div>
             )
           ) : inputMode === 'voice' ? (
