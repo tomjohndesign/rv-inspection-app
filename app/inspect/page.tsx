@@ -94,6 +94,10 @@ export default function InspectPage() {
   const [flashlightOn, setFlashlightOn] = useState(false);
   const [collapsedZones, setCollapsedZones] = useState<Set<string>>(new Set());
   const [collapsedItems, setCollapsedItems] = useState<Set<string>>(new Set());
+  const [sidebarWidth, setSidebarWidth] = useState(320);
+  const [isResizing, setIsResizing] = useState(false);
+  const [sidebarDragStart, setSidebarDragStart] = useState(0);
+  const [sidebarDragOffset, setSidebarDragOffset] = useState(0);
   
   // Card animation state
   const [cardState, setCardState] = useState<'idle' | 'swiping' | 'exiting' | 'entering'>('idle');
@@ -171,14 +175,64 @@ export default function InspectPage() {
     });
   }, []);
 
-  const toggleItemCollapse = useCallback((itemId: string) => {
+const toggleItemCollapse = useCallback((itemId: string) => {
     setCollapsedItems(prev => {
       const next = new Set(prev);
-      if (next.has(itemId)) next.delete(itemId);
-      else next.add(itemId);
+      if (next.has(itemId)) {
+        next.delete(itemId);
+      } else {
+        next.add(itemId);
+      }
       return next;
     });
   }, []);
+
+  // Sidebar resize handlers
+  const handleResizeStart = useCallback(() => {
+    setIsResizing(true);
+  }, []);
+
+  const handleResizeMove = useCallback((e: MouseEvent) => {
+    if (isResizing) {
+      const newWidth = Math.min(Math.max(e.clientX, 240), 600);
+      setSidebarWidth(newWidth);
+    }
+  }, [isResizing]);
+
+  const handleResizeEnd = useCallback(() => {
+    setIsResizing(false);
+  }, []);
+
+  useEffect(() => {
+    if (isResizing) {
+      window.addEventListener('mousemove', handleResizeMove);
+      window.addEventListener('mouseup', handleResizeEnd);
+      return () => {
+        window.removeEventListener('mousemove', handleResizeMove);
+        window.removeEventListener('mouseup', handleResizeEnd);
+      };
+    }
+  }, [isResizing, handleResizeMove, handleResizeEnd]);
+
+  // Swipe to dismiss sidebar (mobile)
+  const handleSidebarTouchStart = useCallback((e: React.TouchEvent) => {
+    setSidebarDragStart(e.touches[0].clientX);
+  }, []);
+
+  const handleSidebarTouchMove = useCallback((e: React.TouchEvent) => {
+    const currentX = e.touches[0].clientX;
+    const offset = currentX - sidebarDragStart;
+    if (offset < 0) { // Only allow swiping left (dismissing)
+      setSidebarDragOffset(offset);
+    }
+  }, [sidebarDragStart]);
+
+  const handleSidebarTouchEnd = useCallback(() => {
+    if (sidebarDragOffset < -80) {
+      setShowSidebar(false);
+    }
+    setSidebarDragOffset(0);
+  }, [sidebarDragOffset]);
 
   useEffect(() => {
     if (!sessionId) startSession();
@@ -464,13 +518,23 @@ export default function InspectPage() {
       )}
 
       {/* Left Sidebar */}
-      <aside className={`
-        fixed lg:relative inset-y-0 left-0 z-50
-        w-[280px] bg-card border-r border-border
-        transform transition-transform duration-300 ease-out
-        ${showSidebar ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
-        flex flex-col h-full
-      `}>
+      <aside 
+        className={`
+          fixed lg:relative inset-y-0 left-0 z-50
+          bg-card border-r border-border
+          transform transition-transform duration-300 ease-out
+          ${showSidebar ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
+          flex flex-col h-full
+        `}
+        style={{ 
+          width: typeof window !== 'undefined' && window.innerWidth < 1024 ? '80vw' : `${sidebarWidth}px`,
+          transform: showSidebar && sidebarDragOffset < 0 ? `translateX(${sidebarDragOffset}px)` : undefined,
+          transition: sidebarDragOffset === 0 ? undefined : 'none',
+        }}
+        onTouchStart={handleSidebarTouchStart}
+        onTouchMove={handleSidebarTouchMove}
+        onTouchEnd={handleSidebarTouchEnd}
+      >
         {/* Sidebar Header */}
         <div className="flex-shrink-0 px-4 py-4 border-b border-border" style={{ paddingTop: 'max(env(safe-area-inset-top), 16px)' }}>
           <div className="flex items-center justify-between">
@@ -605,21 +669,29 @@ export default function InspectPage() {
         </div>
 
         {/* Sidebar Footer */}
-        <div className="flex-shrink-0 px-4 py-4 border-t border-border space-y-2" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 16px)' }}>
-          <Link
-            href="/"
-            className="w-full h-11 flex items-center justify-center gap-2 rounded-xl border border-border text-foreground hover:bg-secondary/50 text-sm transition-colors"
-          >
-            <Home className="w-4 h-4" />
-            <span>Home</span>
-          </Link>
-          <Link
-            href="/chat/report"
-            className="w-full h-11 flex items-center justify-center rounded-xl bg-foreground text-background hover:bg-foreground/90 text-sm transition-colors"
-          >
-            View report
-          </Link>
+        <div className="flex-shrink-0 px-4 py-4 border-t border-border" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 16px)' }}>
+          <div className="flex gap-2">
+            <Link
+              href="/"
+              className="flex-1 h-11 flex items-center justify-center gap-2 rounded-xl border border-border text-foreground hover:bg-secondary/50 text-sm transition-colors"
+            >
+              <Home className="w-4 h-4" />
+              <span>Home</span>
+            </Link>
+            <Link
+              href="/chat/report"
+              className="flex-1 h-11 flex items-center justify-center rounded-xl bg-foreground text-background hover:bg-foreground/90 text-sm transition-colors"
+            >
+              Report
+            </Link>
+          </div>
         </div>
+
+        {/* Resize Handle (desktop only) */}
+        <div 
+          className="hidden lg:block absolute top-0 right-0 bottom-0 w-1 cursor-col-resize hover:bg-foreground/20 active:bg-foreground/30 transition-colors"
+          onMouseDown={handleResizeStart}
+        />
       </aside>
 
       {/* Sidebar Backdrop */}
