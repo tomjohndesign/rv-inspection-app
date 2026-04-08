@@ -691,7 +691,7 @@ export default function InspectPage() {
       {/* Left Sidebar */}
       <aside 
         className={`
-          fixed lg:relative inset-y-0 left-0 z-50
+          fixed lg:relative inset-y-0 left-0 z-[55]
           bg-card border-r border-border
           transform transition-transform duration-300 ease-out
           ${showSidebar ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
