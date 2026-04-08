@@ -1,19 +1,20 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { 
   ChevronLeft, 
-  ChevronRight, 
   Check, 
   AlertTriangle, 
   X,
   MapPin,
-  Info,
-  AlertCircle,
+  Menu,
+  MessageCircle,
   Camera,
-  Menu
+  Mic,
+  Lightbulb,
+  HelpCircle
 } from 'lucide-react';
 import {
   getInitialPosition,
@@ -29,7 +30,22 @@ import {
 import { useChatInspectionStore, type Rating } from '@/lib/chat-inspection-store';
 import Link from 'next/link';
 
-type InputMode = 'none' | 'concern' | 'fail';
+type SwipeDirection = 'none' | 'left' | 'right' | 'up' | 'down';
+type InputMode = 'none' | 'concern' | 'fail' | 'chat';
+
+// Haptic feedback helper
+function triggerHaptic(style: 'light' | 'medium' | 'heavy' | 'success' | 'error' = 'light') {
+  if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+    const patterns: Record<string, number | number[]> = {
+      light: 10,
+      medium: 20,
+      heavy: 30,
+      success: [10, 50, 20],
+      error: [30, 50, 30, 50, 30],
+    };
+    navigator.vibrate(patterns[style]);
+  }
+}
 
 export default function InspectPage() {
   const [position, setPosition] = useState<StepPosition>(getInitialPosition());
@@ -37,13 +53,20 @@ export default function InspectPage() {
   const [inputMode, setInputMode] = useState<InputMode>('none');
   const [explanation, setExplanation] = useState('');
   const [showZoneNav, setShowZoneNav] = useState(false);
+  
+  // Swipe state
+  const [swipeOffset, setSwipeOffset] = useState({ x: 0, y: 0 });
+  const [swipeDirection, setSwipeDirection] = useState<SwipeDirection>('none');
+  const [isDragging, setIsDragging] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const startPos = useRef({ x: 0, y: 0 });
+  const currentPos = useRef({ x: 0, y: 0 });
 
   const { 
     sessionId, 
     startSession, 
     confirmRating, 
     getResult,
-    results 
   } = useChatInspectionStore();
 
   // Load step data when position changes
@@ -52,6 +75,8 @@ export default function InspectPage() {
     setStepData(data);
     setInputMode('none');
     setExplanation('');
+    setSwipeOffset({ x: 0, y: 0 });
+    setSwipeDirection('none');
   }, [position]);
 
   // Initialize session if needed
@@ -77,21 +102,28 @@ export default function InspectPage() {
 
   const handlePass = useCallback(() => {
     if (!stepData) return;
+    triggerHaptic('success');
     confirmRating(stepData.item.id, stepData.position.stepIndex, 'good');
     
-    // Auto-advance to next step
     const next = getNextPosition(position);
     if (next) {
       setPosition(next);
     }
   }, [stepData, position, confirmRating]);
 
-  const handleConcern = useCallback(() => {
-    setInputMode('concern');
+  const handleFail = useCallback(() => {
+    triggerHaptic('error');
+    setInputMode('fail');
   }, []);
 
-  const handleFail = useCallback(() => {
-    setInputMode('fail');
+  const handleOpenChat = useCallback(() => {
+    triggerHaptic('medium');
+    setInputMode('chat');
+  }, []);
+
+  const handleOpenCamera = useCallback(() => {
+    triggerHaptic('light');
+    // TODO: Implement camera
   }, []);
 
   const handleSubmitExplanation = useCallback(() => {
@@ -99,7 +131,6 @@ export default function InspectPage() {
     const rating: Rating = inputMode === 'concern' ? 'concern' : 'fail';
     confirmRating(stepData.item.id, stepData.position.stepIndex, rating, explanation);
     
-    // Advance to next step
     const next = getNextPosition(position);
     if (next) {
       setPosition(next);
@@ -109,19 +140,91 @@ export default function InspectPage() {
   }, [stepData, inputMode, explanation, position, confirmRating]);
 
   const handlePrevious = useCallback(() => {
+    triggerHaptic('light');
     const prev = getPreviousPosition(position);
     if (prev) setPosition(prev);
-  }, [position]);
-
-  const handleNext = useCallback(() => {
-    const next = getNextPosition(position);
-    if (next) setPosition(next);
   }, [position]);
 
   const navigateToZone = useCallback((zoneIndex: number) => {
     setPosition({ zoneIndex, itemIndex: 0, stepIndex: 0 });
     setShowZoneNav(false);
   }, []);
+
+  // Swipe gesture handlers
+  const handleTouchStart = useCallback((e: React.TouchEvent | React.MouseEvent) => {
+    if (inputMode !== 'none') return;
+    
+    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+    
+    startPos.current = { x: clientX, y: clientY };
+    currentPos.current = { x: clientX, y: clientY };
+    setIsDragging(true);
+  }, [inputMode]);
+
+  const handleTouchMove = useCallback((e: React.TouchEvent | React.MouseEvent) => {
+    if (!isDragging || inputMode !== 'none') return;
+    
+    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+    
+    currentPos.current = { x: clientX, y: clientY };
+    
+    const deltaX = clientX - startPos.current.x;
+    const deltaY = clientY - startPos.current.y;
+    
+    setSwipeOffset({ x: deltaX, y: deltaY });
+    
+    // Determine swipe direction based on threshold
+    const threshold = 30;
+    const absX = Math.abs(deltaX);
+    const absY = Math.abs(deltaY);
+    
+    if (absX > threshold || absY > threshold) {
+      if (absX > absY) {
+        setSwipeDirection(deltaX > 0 ? 'right' : 'left');
+      } else {
+        setSwipeDirection(deltaY > 0 ? 'down' : 'up');
+      }
+    } else {
+      setSwipeDirection('none');
+    }
+  }, [isDragging, inputMode]);
+
+  const handleTouchEnd = useCallback(() => {
+    if (!isDragging) return;
+    setIsDragging(false);
+    
+    const deltaX = currentPos.current.x - startPos.current.x;
+    const deltaY = currentPos.current.y - startPos.current.y;
+    const absX = Math.abs(deltaX);
+    const absY = Math.abs(deltaY);
+    
+    const swipeThreshold = 100;
+    
+    // Process swipe action
+    if (absX > swipeThreshold && absX > absY) {
+      if (deltaX > 0) {
+        // Swipe right = Pass
+        handlePass();
+      } else {
+        // Swipe left = Fail
+        handleFail();
+      }
+    } else if (absY > swipeThreshold && absY > absX) {
+      if (deltaY < 0) {
+        // Swipe up = Chat
+        handleOpenChat();
+      } else {
+        // Swipe down = Camera
+        handleOpenCamera();
+      }
+    }
+    
+    // Reset swipe state
+    setSwipeOffset({ x: 0, y: 0 });
+    setSwipeDirection('none');
+  }, [isDragging, handlePass, handleFail, handleOpenChat, handleOpenCamera]);
 
   // Get current step result if exists
   const currentResult = stepData ? getResult(stepData.item.id, stepData.position.stepIndex) : undefined;
@@ -135,41 +238,70 @@ export default function InspectPage() {
   }
 
   const zones = getAllZones();
+  
+  // Calculate card transform based on swipe
+  const rotation = swipeOffset.x * 0.05;
+  const cardTransform = isDragging 
+    ? `translate(${swipeOffset.x}px, ${swipeOffset.y}px) rotate(${rotation}deg)`
+    : 'translate(0, 0) rotate(0)';
+  
+  // Calculate overlay opacity based on swipe distance
+  const passOpacity = Math.min(Math.max(swipeOffset.x / 150, 0), 1);
+  const failOpacity = Math.min(Math.max(-swipeOffset.x / 150, 0), 1);
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    <div className="min-h-screen bg-background flex flex-col select-none">
       {/* Header */}
-      <header className="border-b border-border bg-card px-4 py-3 flex items-center justify-between">
+      <header className="flex-shrink-0 px-4 py-3 flex items-center justify-between">
         <button 
           onClick={() => setShowZoneNav(!showZoneNav)}
-          className="flex items-center gap-2 text-foreground"
+          className="w-10 h-10 flex items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
         >
           <Menu className="w-5 h-5" />
-          <span className="text-sm font-medium">{stepData.zone.shortName}</span>
         </button>
         
         <div className="text-center">
-          <p className="text-xs text-muted-foreground">
-            Step {stepData.currentStepOverall} of {stepData.totalStepsOverall}
+          <p className="text-sm text-muted-foreground">
+            {stepData.zone.shortName}
           </p>
         </div>
 
         <Link 
           href="/chat" 
-          className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+          className="w-10 h-10 flex items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
         >
-          Chat
+          <MessageCircle className="w-5 h-5" />
         </Link>
       </header>
 
+      {/* Previous Button + Title */}
+      <div className="flex-shrink-0 px-4 pb-2">
+        <div className="flex items-center gap-2 mb-2">
+          <button
+            onClick={handlePrevious}
+            disabled={stepData.isFirstStep}
+            className="text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+        </div>
+        
+        <h1 className="text-2xl font-bold text-foreground leading-tight">
+          {stepData.item.title}
+        </h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Step {stepData.stepNumber} of {stepData.totalStepsInItem}
+        </p>
+      </div>
+
       {/* Zone Navigation Dropdown */}
       {showZoneNav && (
-        <div className="border-b border-border bg-card px-4 py-2 max-h-64 overflow-y-auto">
+        <div className="absolute top-16 left-4 right-4 z-50 border border-border bg-card rounded-lg shadow-lg max-h-64 overflow-y-auto">
           {zones.map((zone, idx) => (
             <button
               key={zone.id}
               onClick={() => navigateToZone(idx)}
-              className={`w-full text-left px-3 py-2 text-sm hover:bg-secondary transition-colors ${
+              className={`w-full text-left px-4 py-3 text-sm hover:bg-secondary transition-colors border-b border-border last:border-b-0 ${
                 idx === position.zoneIndex ? 'bg-secondary text-foreground' : 'text-muted-foreground'
               }`}
             >
@@ -179,187 +311,202 @@ export default function InspectPage() {
         </div>
       )}
 
-      {/* Main Content */}
-      <main className="flex-1 overflow-y-auto px-4 py-6 pb-64 md:pb-48">
-        {/* Zone / Item Breadcrumb */}
-        <div className="mb-2">
-          <p className="text-xs text-muted-foreground uppercase tracking-wider">
-            {stepData.zone.name}
-          </p>
-        </div>
-
-        {/* Item Title */}
-        <h1 className="text-xl font-semibold text-foreground mb-1">
-          {stepData.item.title}
-        </h1>
-
-        {/* Step Progress in Item */}
-        <p className="text-sm text-muted-foreground mb-4">
-          Step {stepData.stepNumber} of {stepData.totalStepsInItem}
-        </p>
-
-        {/* Current Result Badge */}
-        {currentResult && (
-          <div className={`inline-flex items-center gap-2 px-3 py-1 mb-4 text-sm ${
-            currentResult.rating === 'good' 
-              ? 'bg-success/20 text-success' 
-              : currentResult.rating === 'concern'
-              ? 'bg-warning/20 text-warning'
-              : 'bg-destructive/20 text-destructive'
-          }`}>
-            {currentResult.rating === 'good' && <Check className="w-4 h-4" />}
-            {currentResult.rating === 'concern' && <AlertTriangle className="w-4 h-4" />}
-            {currentResult.rating === 'fail' && <X className="w-4 h-4" />}
-            <span className="capitalize">{currentResult.rating}</span>
-            {currentResult.explanation && (
-              <span className="text-xs opacity-75">- {currentResult.explanation}</span>
-            )}
+      {/* Main Content - Swipeable Card Area */}
+      <main className="flex-1 px-4 py-4 overflow-hidden relative">
+        {/* Pass/Fail Overlays */}
+        <div 
+          className="absolute inset-0 flex items-center justify-center pointer-events-none z-10 transition-opacity"
+          style={{ opacity: passOpacity }}
+        >
+          <div className="text-center">
+            <p className="text-4xl font-bold text-green-500 mb-2">Pass</p>
+            <Check className="w-16 h-16 text-green-500 mx-auto" />
           </div>
-        )}
-
-        {/* Location */}
-        <div className="flex items-start gap-3 mb-6 p-3 bg-secondary/50">
-          <MapPin className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
-          <p className="text-sm text-foreground">{stepData.item.location}</p>
+        </div>
+        
+        <div 
+          className="absolute inset-0 flex items-center justify-center pointer-events-none z-10 transition-opacity"
+          style={{ opacity: failOpacity }}
+        >
+          <div className="text-center">
+            <p className="text-4xl font-bold text-red-500 mb-2">Fail</p>
+            <X className="w-16 h-16 text-red-500 mx-auto" />
+          </div>
         </div>
 
-        {/* Instruction */}
-        <div className="mb-6">
-          <h2 className="text-base font-medium text-foreground mb-2">
+        {/* Swipeable Card */}
+        <div
+          ref={cardRef}
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+          onMouseDown={handleTouchStart}
+          onMouseMove={isDragging ? handleTouchMove : undefined}
+          onMouseUp={handleTouchEnd}
+          onMouseLeave={isDragging ? handleTouchEnd : undefined}
+          className="bg-card border border-border rounded-2xl p-5 h-full flex flex-col cursor-grab active:cursor-grabbing touch-none"
+          style={{
+            transform: cardTransform,
+            transition: isDragging ? 'none' : 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+          }}
+        >
+          {/* Location Badge */}
+          <div className="flex items-center gap-2 bg-secondary/50 rounded-full px-3 py-2 mb-4 self-start">
+            <MapPin className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+            <p className="text-xs text-muted-foreground">{stepData.item.location}</p>
+          </div>
+
+          {/* Main Instruction */}
+          <h2 className="text-2xl font-semibold text-foreground leading-snug mb-3">
             {stepData.step.instruction}
           </h2>
+
+          {/* Details */}
           {stepData.step.details && (
-            <p className="text-sm text-muted-foreground leading-relaxed">
+            <p className="text-sm text-muted-foreground leading-relaxed mb-4">
               {stepData.step.details}
             </p>
           )}
+
+          {/* Warning Note */}
+          {stepData.step.warningNote && (
+            <div className="flex items-start gap-2 p-3 bg-warning/10 rounded-lg mb-4">
+              <AlertTriangle className="w-4 h-4 text-warning mt-0.5 flex-shrink-0" />
+              <p className="text-xs text-warning">{stepData.step.warningNote}</p>
+            </div>
+          )}
+
+          {/* Spacer */}
+          <div className="flex-1" />
+
+          {/* Current Result Badge */}
+          {currentResult && (
+            <div className={`inline-flex items-center gap-2 px-3 py-2 mb-4 text-sm rounded-lg self-start ${
+              currentResult.rating === 'good' 
+                ? 'bg-green-500/20 text-green-500' 
+                : currentResult.rating === 'concern'
+                ? 'bg-yellow-500/20 text-yellow-500'
+                : 'bg-red-500/20 text-red-500'
+            }`}>
+              {currentResult.rating === 'good' && <Check className="w-4 h-4" />}
+              {currentResult.rating === 'concern' && <AlertTriangle className="w-4 h-4" />}
+              {currentResult.rating === 'fail' && <X className="w-4 h-4" />}
+              <span className="capitalize">{currentResult.rating}</span>
+            </div>
+          )}
+
+          {/* Card Action Buttons */}
+          <div className="flex items-center justify-center gap-4 mt-auto pt-4">
+            <button 
+              onClick={handleOpenCamera}
+              className="w-14 h-14 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+            >
+              <Camera className="w-5 h-5" />
+            </button>
+            <button 
+              className="w-14 h-14 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+            >
+              <Mic className="w-5 h-5" />
+            </button>
+            <button 
+              className="w-14 h-14 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+            >
+              <Lightbulb className="w-5 h-5" />
+            </button>
+          </div>
         </div>
-
-        {/* Expected Result */}
-        {stepData.step.expectedResult && (
-          <div className="flex items-start gap-3 mb-6 p-3 bg-success/10 border border-success/20">
-            <Info className="w-4 h-4 text-success mt-0.5 flex-shrink-0" />
-            <div>
-              <p className="text-xs text-success uppercase tracking-wider mb-1">Expected Result</p>
-              <p className="text-sm text-foreground">{stepData.step.expectedResult}</p>
-            </div>
-          </div>
-        )}
-
-        {/* Warning Note */}
-        {stepData.step.warningNote && (
-          <div className="flex items-start gap-3 mb-6 p-3 bg-warning/10 border border-warning/20">
-            <AlertCircle className="w-4 h-4 text-warning mt-0.5 flex-shrink-0" />
-            <div>
-              <p className="text-xs text-warning uppercase tracking-wider mb-1">Warning</p>
-              <p className="text-sm text-foreground">{stepData.step.warningNote}</p>
-            </div>
-          </div>
-        )}
-
-        {/* Known Issue */}
-        {stepData.item.knownIssue && stepData.position.stepIndex === 0 && (
-          <div className="flex items-start gap-3 mb-6 p-3 bg-destructive/10 border border-destructive/20">
-            <AlertTriangle className="w-4 h-4 text-destructive mt-0.5 flex-shrink-0" />
-            <div>
-              <p className="text-xs text-destructive uppercase tracking-wider mb-1">Known Issue</p>
-              <p className="text-sm text-foreground">{stepData.item.knownIssue}</p>
-            </div>
-          </div>
-        )}
-
-        {/* Manufacturer Note */}
-        {stepData.item.manufacturerNote && stepData.position.stepIndex === 0 && (
-          <div className="flex items-start gap-3 mb-6 p-3 bg-card border border-border">
-            <Info className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
-            <div>
-              <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Manufacturer Note</p>
-              <p className="text-sm text-foreground">{stepData.item.manufacturerNote}</p>
-            </div>
-          </div>
-        )}
       </main>
 
+      {/* Expected Result */}
+      {stepData.step.expectedResult && (
+        <div className="flex-shrink-0 px-4 pb-2">
+          <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Expected result</p>
+          <p className="text-sm text-foreground">{stepData.step.expectedResult}</p>
+        </div>
+      )}
+
       {/* Bottom Action Area */}
-      <div className="fixed bottom-0 left-0 right-0 bg-background border-t border-border pb-safe mb-4 md:mb-0">
+      <div className="flex-shrink-0 px-4 pt-4 pb-8 md:pb-6">
         {inputMode === 'none' ? (
-          <div className="p-4">
-            {/* Rating Buttons */}
-            <div className="flex gap-3 mb-4">
-              <Button
-                onClick={handlePass}
-                className="flex-1 h-14 bg-success hover:bg-success/90 text-success-foreground font-medium"
-              >
-                <Check className="w-5 h-5 mr-2" />
-                Pass
-              </Button>
-              <Button
-                onClick={handleConcern}
-                variant="outline"
-                className="flex-1 h-14 border-warning text-warning hover:bg-warning/10 font-medium"
-              >
-                <AlertTriangle className="w-5 h-5 mr-2" />
-                Concern
-              </Button>
-              <Button
-                onClick={handleFail}
-                variant="outline"
-                className="flex-1 h-14 border-destructive text-destructive hover:bg-destructive/10 font-medium"
-              >
-                <X className="w-5 h-5 mr-2" />
-                Fail
-              </Button>
-            </div>
+          <div className="flex items-center gap-3">
+            {/* Fail Button */}
+            <Button
+              onClick={handleFail}
+              variant="outline"
+              className="flex-1 h-14 border-border text-foreground hover:bg-secondary font-medium rounded-xl"
+            >
+              <X className="w-5 h-5 mr-2" />
+              Fail
+            </Button>
 
-            {/* Navigation */}
-            <div className="flex items-center justify-between">
-              <Button
-                onClick={handlePrevious}
-                variant="ghost"
-                disabled={stepData.isFirstStep}
-                className="text-muted-foreground"
-              >
-                <ChevronLeft className="w-4 h-4 mr-1" />
-                Previous
-              </Button>
-              
-              <Button
-                variant="ghost"
-                className="text-muted-foreground"
-              >
-                <Camera className="w-4 h-4 mr-1" />
-                Photo
-              </Button>
+            {/* Help/Skip Button */}
+            <Button
+              onClick={handleOpenChat}
+              variant="outline"
+              className="w-14 h-14 border-border text-muted-foreground hover:text-foreground hover:bg-secondary rounded-xl p-0"
+            >
+              <HelpCircle className="w-5 h-5" />
+            </Button>
 
-              <Button
-                onClick={handleNext}
-                variant="ghost"
-                disabled={stepData.isLastStep}
-                className="text-muted-foreground"
-              >
-                Next
-                <ChevronRight className="w-4 h-4 ml-1" />
-              </Button>
+            {/* Pass Button */}
+            <Button
+              onClick={handlePass}
+              variant="outline"
+              className="flex-1 h-14 border-border text-foreground hover:bg-secondary font-medium rounded-xl"
+            >
+              <Check className="w-5 h-5 mr-2" />
+              Pass
+            </Button>
+          </div>
+        ) : inputMode === 'chat' ? (
+          <div className="space-y-4">
+            {/* Chat Input */}
+            <div className="bg-card border border-border rounded-2xl p-4">
+              <div className="flex items-center gap-2 bg-secondary rounded-full px-3 py-2 mb-3 self-start inline-flex">
+                <span className="text-xs text-foreground">
+                  I have a question about the {stepData.item.title}
+                </span>
+              </div>
+              <p className="text-muted-foreground mb-3">What do you need help with?</p>
+              <div className="flex gap-2">
+                <Textarea
+                  value={explanation}
+                  onChange={(e) => setExplanation(e.target.value)}
+                  placeholder="Type your question..."
+                  className="min-h-12 bg-input border-border text-foreground placeholder:text-muted-foreground rounded-xl resize-none"
+                />
+                <Button
+                  onClick={() => {
+                    // TODO: Send to chat
+                    setInputMode('none');
+                    setExplanation('');
+                  }}
+                  className="h-12 w-12 rounded-xl bg-foreground text-background hover:bg-foreground/90 p-0"
+                >
+                  <ChevronLeft className="w-5 h-5 rotate-180" />
+                </Button>
+              </div>
             </div>
+            <Button
+              onClick={() => setInputMode('none')}
+              variant="ghost"
+              className="w-full text-muted-foreground"
+            >
+              Cancel
+            </Button>
           </div>
         ) : (
-          <div className="p-4">
-            {/* Explanation Input */}
-            <div className="mb-3">
-              <p className={`text-sm font-medium mb-2 ${
-                inputMode === 'concern' ? 'text-warning' : 'text-destructive'
-              }`}>
-                {inputMode === 'concern' 
-                  ? 'Describe the concern:' 
-                  : 'Describe what failed:'}
+          <div className="space-y-4">
+            {/* Fail Explanation Input */}
+            <div>
+              <p className="text-sm font-medium mb-2 text-red-500">
+                Describe what failed:
               </p>
               <Textarea
                 value={explanation}
                 onChange={(e) => setExplanation(e.target.value)}
-                placeholder={inputMode === 'concern' 
-                  ? 'What did you notice? Any issues to flag...'
-                  : 'What is wrong? Be specific about the failure...'}
-                className="min-h-24 bg-input border-border text-foreground placeholder:text-muted-foreground"
+                placeholder="What is wrong? Be specific about the failure..."
+                className="min-h-24 bg-input border-border text-foreground placeholder:text-muted-foreground rounded-xl"
                 autoFocus
               />
             </div>
@@ -368,19 +515,15 @@ export default function InspectPage() {
               <Button
                 onClick={() => setInputMode('none')}
                 variant="ghost"
-                className="flex-1"
+                className="flex-1 h-12 rounded-xl"
               >
                 Cancel
               </Button>
               <Button
                 onClick={handleSubmitExplanation}
-                className={`flex-1 ${
-                  inputMode === 'concern' 
-                    ? 'bg-warning hover:bg-warning/90 text-warning-foreground' 
-                    : 'bg-destructive hover:bg-destructive/90 text-destructive-foreground'
-                }`}
+                className="flex-1 h-12 bg-red-500 hover:bg-red-600 text-white rounded-xl"
               >
-                {inputMode === 'concern' ? 'Save Concern' : 'Save Failure'}
+                Save Failure
               </Button>
             </div>
           </div>
