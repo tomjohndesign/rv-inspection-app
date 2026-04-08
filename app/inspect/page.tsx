@@ -101,6 +101,10 @@ export default function InspectPage() {
   const [sidebarDragStart, setSidebarDragStart] = useState(0);
   const [sidebarDragOffset, setSidebarDragOffset] = useState(0);
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
+  const [chatDragY, setChatDragY] = useState(0);
+  const [chatDragStart, setChatDragStart] = useState(0);
+  const [isDraggingChat, setIsDraggingChat] = useState(false);
+  const chatInputRef = useRef<HTMLTextAreaElement>(null);
   
   // Card animation state
   const [cardState, setCardState] = useState<'idle' | 'swiping' | 'exiting' | 'entering'>('idle');
@@ -146,6 +150,16 @@ export default function InspectPage() {
       document.documentElement.classList.toggle('dark', prefersDark);
     }
   }, []);
+
+  // Scroll input into view when keyboard opens on mobile
+  useEffect(() => {
+    if (inputMode === 'chat' && chatInputRef.current) {
+      const timer = setTimeout(() => {
+        chatInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 300);
+      return () => clearTimeout(timer);
+    }
+  }, [inputMode]);
 
   // Initialize collapsed zones - all collapsed except current
   useEffect(() => {
@@ -293,6 +307,7 @@ export default function InspectPage() {
   const handleFail = useCallback(() => {
     triggerHaptic('error');
     setInputMode('fail');
+    setSwipeOffset({ x: 0, y: 0 });
   }, []);
 
   const handleNext = useCallback(() => {
@@ -303,10 +318,43 @@ export default function InspectPage() {
   const handleOpenChat = useCallback(() => {
     triggerHaptic('medium');
     setInputMode('chat');
+    setChatDragY(0);
+    setSwipeOffset({ x: 0, y: 0 });
   }, []);
+
+  const handleCloseChat = useCallback(() => {
+    setInputMode('none');
+    setChatMessage('');
+    setChatDragY(0);
+    setSwipeOffset({ x: 0, y: 0 });
+  }, []);
+
+  const handleChatTouchStart = useCallback((e: React.TouchEvent) => {
+    setChatDragStart(e.touches[0].clientY);
+    setIsDraggingChat(true);
+  }, []);
+
+  const handleChatTouchMove = useCallback((e: React.TouchEvent) => {
+    if (!isDraggingChat) return;
+    const currentY = e.touches[0].clientY;
+    const delta = currentY - chatDragStart;
+    if (delta > 0) { // Only allow dragging down
+      setChatDragY(delta);
+    }
+  }, [isDraggingChat, chatDragStart]);
+
+  const handleChatTouchEnd = useCallback(() => {
+    setIsDraggingChat(false);
+    if (chatDragY > 150) {
+      handleCloseChat();
+    } else {
+      setChatDragY(0);
+    }
+  }, [chatDragY, handleCloseChat]);
 
   const handleOpenCamera = useCallback(() => {
     triggerHaptic('light');
+    setSwipeOffset({ x: 0, y: 0 });
     fileInputRef.current?.click();
   }, []);
 
@@ -475,9 +523,11 @@ export default function InspectPage() {
       }
     } else if (absY > swipeThreshold && absY > absX) {
       if (rawDeltaY < 0) {
+        // Swipe up - open chat
         handleOpenChat();
         return;
       } else {
+        // Swipe down - open camera
         handleOpenCamera();
         return;
       }
@@ -516,7 +566,7 @@ export default function InspectPage() {
     cardTransform = `translate(${exitX}px, -100px) rotate(${exitRotation}deg)`;
     cardOpacity = 0;
   } else if (cardState === 'entering') {
-    cardTransform = 'translate(0, 100px) rotate(0deg)';
+    cardTransform = 'translate(0, 0) scale(0.8)';
     cardOpacity = 0;
   }
   
@@ -849,9 +899,9 @@ export default function InspectPage() {
             <X className="w-24 h-24 text-red-500" strokeWidth={2.5} />
           </div>
           
-          {/* Help Icon - Top Edge */}
+          {/* Help Icon - Bottom Middle (visible when swiping up) */}
           <div 
-            className="absolute top-8 left-1/2 -translate-x-1/2 pointer-events-none z-0"
+            className="absolute bottom-32 left-1/2 -translate-x-1/2 pointer-events-none z-0"
             style={{ 
               opacity: helpIconOpacity,
               transform: `translateX(-50%) scale(${helpIconScale})`,
@@ -860,9 +910,9 @@ export default function InspectPage() {
             <HelpCircle className="w-24 h-24 text-foreground" strokeWidth={2.5} />
           </div>
           
-          {/* Camera Icon - Bottom Edge */}
+          {/* Camera Icon - Top Middle (visible when swiping down) */}
           <div 
-            className="absolute bottom-8 left-1/2 -translate-x-1/2 pointer-events-none z-0"
+            className="absolute top-32 left-1/2 -translate-x-1/2 pointer-events-none z-0"
             style={{ 
               opacity: cameraIconOpacity,
               transform: `translateX(-50%) scale(${cameraIconScale})`,
@@ -873,14 +923,13 @@ export default function InspectPage() {
 
           {/* Card */}
           <div
-            ref={cardRef}
+            key={`${position.zoneIndex}-${position.itemIndex}-${position.stepIndex}`}
+            onMouseDown={handleTouchStart}
+            onMouseMove={handleTouchMove}
+            onMouseUp={handleTouchEnd}
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
-            onMouseDown={handleTouchStart}
-            onMouseMove={isDragging ? handleTouchMove : undefined}
-            onMouseUp={handleTouchEnd}
-            onMouseLeave={isDragging ? handleTouchEnd : undefined}
             className="bg-card border border-border rounded-2xl p-5 flex-1 flex flex-col cursor-grab active:cursor-grabbing touch-none relative z-50 shadow-lg max-w-xl mx-auto w-full min-h-0"
             style={{
               transform: cardTransform,
@@ -1143,19 +1192,26 @@ export default function InspectPage() {
         </div>
       </div>
 
-      {/* Chat Sheet - 70% height */}
+      {/* Chat Sheet - 90% height */}
       {inputMode === 'chat' && (
         <>
           <div 
             className="fixed inset-0 bg-black/60 z-40"
-            onClick={() => setInputMode('none')}
+            onClick={handleCloseChat}
           />
           
           <div 
-            className="fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border rounded-t-3xl flex flex-col"
-            style={{ height: '70vh' }}
+            className="fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border rounded-t-3xl flex flex-col transition-transform duration-300"
+            style={{ 
+              height: '90vh',
+              transform: `translateY(${chatDragY}px)`,
+            }}
+            onTouchStart={handleChatTouchStart}
+            onTouchMove={handleChatTouchMove}
+            onTouchEnd={handleChatTouchEnd}
           >
-            <div className="flex justify-center pt-3 pb-2">
+            {/* Drag Handle */}
+            <div className="flex justify-center pt-3 pb-2 cursor-grab active:cursor-grabbing">
               <div className="w-10 h-1 bg-muted-foreground/30 rounded-full" />
             </div>
             
@@ -1173,12 +1229,18 @@ export default function InspectPage() {
             
             <div className="flex-1 px-4 overflow-y-auto" style={{ scrollbarWidth: 'none' }} />
             
-            <div className="px-4 flex-shrink-0" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 16px)' }}>
+            <div className="px-4 pb-4 flex-shrink-0">
               <div className="flex gap-2 items-end">
                 <div className="flex-1 bg-secondary border border-border rounded-xl p-3">
                   <textarea
+                    ref={chatInputRef}
                     value={chatMessage}
                     onChange={(e) => setChatMessage(e.target.value)}
+                    onFocus={() => {
+                      setTimeout(() => {
+                        chatInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                      }, 300);
+                    }}
                     placeholder="Type your question..."
                     className="w-full bg-transparent text-foreground placeholder:text-muted-foreground resize-none text-base min-h-[40px]"
                     rows={1}
@@ -1189,7 +1251,7 @@ export default function InspectPage() {
                     </button>
                     <button 
                       className="w-10 h-10 flex items-center justify-center rounded-xl bg-foreground text-background hover:bg-foreground/90 transition-colors"
-                      onClick={() => { setInputMode('none'); setChatMessage(''); }}
+                      onClick={handleCloseChat}
                     >
                       <ArrowUp className="w-5 h-5" />
                     </button>
