@@ -406,8 +406,12 @@ export default function InspectPage() {
     
     startPos.current = { x: clientX, y: clientY };
     currentPos.current = { x: clientX, y: clientY };
+    dragDirection.current = 'none'; // Reset direction lock
     setIsDragging(true);
   }, [inputMode, cardState]);
+
+  // Track locked direction after dead zone
+  const dragDirection = useRef<'none' | 'horizontal' | 'vertical'>('none');
 
   const handleTouchMove = useCallback((e: React.TouchEvent | React.MouseEvent) => {
     if (!isDragging || inputMode !== 'none') return;
@@ -419,25 +423,29 @@ export default function InspectPage() {
     
     const rawDeltaX = clientX - startPos.current.x;
     const rawDeltaY = clientY - startPos.current.y;
-    
-    // Determine primary direction
     const absX = Math.abs(rawDeltaX);
     const absY = Math.abs(rawDeltaY);
     
-    // Lock to vertical movement if dragging up/down
+    // Dead zone - 40px before we lock direction
+    const deadZone = 40;
+    
+    // Lock direction after leaving dead zone
+    if (dragDirection.current === 'none') {
+      if (absX > deadZone || absY > deadZone) {
+        dragDirection.current = absX > absY ? 'horizontal' : 'vertical';
+      }
+    }
+    
+    const resistance = 0.6;
     let deltaX = 0;
     let deltaY = 0;
     
-    if (absY > absX && absY > 30) {
-      // Vertical drag - no horizontal movement
-      const resistance = 0.5;
-      deltaY = rawDeltaY * resistance;
-      deltaX = 0;
-    } else if (absX > absY && absX > 30) {
-      // Horizontal drag
-      const resistance = 0.5;
+    if (dragDirection.current === 'horizontal') {
       deltaX = rawDeltaX * resistance;
       deltaY = 0;
+    } else if (dragDirection.current === 'vertical') {
+      deltaX = 0;
+      deltaY = rawDeltaY * resistance;
     }
     
     setSwipeOffset({ x: deltaX, y: deltaY });
@@ -498,7 +506,10 @@ export default function InspectPage() {
   let cardOpacity = 1;
   
   if (isDragging) {
-    cardTransform = `translate(${swipeOffset.x}px, ${Math.min(swipeOffset.y * 0.2, 0)}px) rotate(${rotation}deg)`;
+    // Full vertical movement, slight horizontal rotation only for horizontal drags
+    const verticalOnly = Math.abs(swipeOffset.y) > Math.abs(swipeOffset.x);
+    const appliedRotation = verticalOnly ? 0 : rotation;
+    cardTransform = `translate(${swipeOffset.x}px, ${swipeOffset.y}px) rotate(${appliedRotation}deg)`;
   } else if (cardState === 'exiting') {
     const exitX = exitDirection === 'right' ? 500 : -500;
     const exitRotation = exitDirection === 'right' ? 20 : -20;
@@ -992,7 +1003,7 @@ export default function InspectPage() {
 
         {/* Expected Result */}
         {stepData.step.expectedResult && inputMode === 'none' && (
-          <div className="flex-shrink-0 px-4 pb-2 max-w-xl mx-auto w-full">
+          <div className="flex-shrink-0 px-4 pb-6 max-w-xl mx-auto w-full">
             <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Expected result</p>
             <p className="text-sm text-foreground">{stepData.step.expectedResult}</p>
           </div>
