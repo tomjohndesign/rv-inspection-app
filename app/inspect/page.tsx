@@ -519,9 +519,11 @@ export default function InspectPage() {
       }
     } else if (absY > swipeThreshold && absY > absX) {
       if (rawDeltaY < 0) {
+        // Swipe up - open chat
         handleOpenChat();
         return;
       } else {
+        // Swipe down - open camera
         handleOpenCamera();
         return;
       }
@@ -893,9 +895,9 @@ export default function InspectPage() {
             <X className="w-24 h-24 text-red-500" strokeWidth={2.5} />
           </div>
           
-          {/* Help Icon - Top Edge */}
+          {/* Help Icon - Bottom Middle (visible when swiping up) */}
           <div 
-            className="absolute top-8 left-1/2 -translate-x-1/2 pointer-events-none z-0"
+            className="absolute bottom-32 left-1/2 -translate-x-1/2 pointer-events-none z-0"
             style={{ 
               opacity: helpIconOpacity,
               transform: `translateX(-50%) scale(${helpIconScale})`,
@@ -904,9 +906,9 @@ export default function InspectPage() {
             <HelpCircle className="w-24 h-24 text-foreground" strokeWidth={2.5} />
           </div>
           
-          {/* Camera Icon - Bottom Edge */}
+          {/* Camera Icon - Top Middle (visible when swiping down) */}
           <div 
-            className="absolute bottom-8 left-1/2 -translate-x-1/2 pointer-events-none z-0"
+            className="absolute top-32 left-1/2 -translate-x-1/2 pointer-events-none z-0"
             style={{ 
               opacity: cameraIconOpacity,
               transform: `translateX(-50%) scale(${cameraIconScale})`,
