@@ -98,6 +98,24 @@ export function stepRequiresRating(step: InspectionStep): boolean {
   return type !== 'locate';
 }
 
+// Generate a relevant image search term for a step
+export function getImageSearchTerm(item: InspectionItem, step: InspectionStep): string {
+  // Extract key terms from the item title and step instruction
+  const itemTitle = item.title;
+  
+  // Common RV-specific terms to include for better results
+  const rvContext = 'RV trailer';
+  
+  // Build a search query prioritizing the item title (e.g., "GEN-Y Gooseneck Hitch")
+  return `${itemTitle} ${rvContext}`;
+}
+
+// Generate a Google Images search URL for reference
+export function getImageSearchUrl(item: InspectionItem, step: InspectionStep): string {
+  const term = getImageSearchTerm(item, step);
+  return `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(term)}`;
+}
+
 // Brinkley Owner's Hub video and manual reference URLs
 const BRINKLEY_REFS = {
   ownersManual: 'https://www.brinkleyrv.com/wp-content/uploads/Docs/Owners_Manuals/Model_G_FW/Brinkley-RV-Model-G-Owners-Manual-US-EN-2025.03.20.pdf',
@@ -135,7 +153,6 @@ export const ZONES: InspectionZone[] = [
             instruction: 'Locate the GEN-Y gooseneck coupler at the front underside of the trailer',
             details: 'The coupler should be centered and visible when looking up from the front',
             stepType: 'locate',
-            referenceImageUrl: 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=800&h=600&fit=crop',
           },
           {
             instruction: 'Inspect the coupler jaw for any cracks or deformation',

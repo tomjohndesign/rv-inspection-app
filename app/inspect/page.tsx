@@ -17,6 +17,7 @@ import {
   Pencil,
   ArrowUp,
   ChevronRight,
+  ChevronDown,
   ArrowRight,
 } from 'lucide-react';
 import {
@@ -31,7 +32,7 @@ import {
   type CurrentStepData,
 } from '@/lib/step-navigator';
 import { useChatInspectionStore, type Rating } from '@/lib/chat-inspection-store';
-import { inferStepType, stepRequiresRating } from '@/lib/inspection-data';
+import { inferStepType, stepRequiresRating, getImageSearchUrl } from '@/lib/inspection-data';
 import Link from 'next/link';
 
 type InputMode = 'none' | 'fail' | 'chat' | 'voice';
@@ -93,6 +94,7 @@ export default function InspectPage() {
   const [isRecording, setIsRecording] = useState(false);
   const [voiceNote, setVoiceNote] = useState('');
   const [flashlightOn, setFlashlightOn] = useState(false);
+  const [collapsedZones, setCollapsedZones] = useState<Set<string>>(new Set());
   
   // Card animation state
   const [cardState, setCardState] = useState<'idle' | 'swiping' | 'exiting' | 'entering'>('idle');
@@ -124,6 +126,39 @@ export default function InspectPage() {
     setSwipeOffset({ x: 0, y: 0 });
     setPhotos([]);
   }, [position]);
+
+  // Initialize collapsed zones - all collapsed except current zone
+  useEffect(() => {
+    const zones = getAllZones();
+    const currentZoneId = zones[position.zoneIndex]?.id;
+    const collapsed = new Set(zones.map(z => z.id).filter(id => id !== currentZoneId));
+    setCollapsedZones(collapsed);
+  }, []); // Only on mount
+
+  // Expand current zone when position changes
+  useEffect(() => {
+    const zones = getAllZones();
+    const currentZoneId = zones[position.zoneIndex]?.id;
+    if (currentZoneId) {
+      setCollapsedZones(prev => {
+        const next = new Set(prev);
+        next.delete(currentZoneId);
+        return next;
+      });
+    }
+  }, [position.zoneIndex]);
+
+  const toggleZoneCollapse = useCallback((zoneId: string) => {
+    setCollapsedZones(prev => {
+      const next = new Set(prev);
+      if (next.has(zoneId)) {
+        next.delete(zoneId);
+      } else {
+        next.add(zoneId);
+      }
+      return next;
+    });
+  }, []);
 
   // Initialize session if needed
   useEffect(() => {
@@ -421,7 +456,7 @@ export default function InspectPage() {
   const progressPercent = totalSteps > 0 ? Math.round((completedSteps / totalSteps) * 100) : 0;
 
   return (
-    <div className="min-h-[100dvh] bg-background flex select-none overflow-hidden">
+    <div className="h-[100dvh] bg-background flex select-none overflow-hidden">
       {/* Left Sidebar - Always visible on desktop, drawer on mobile */}
       <aside className={`
         fixed lg:relative inset-y-0 left-0 z-50
@@ -430,8 +465,8 @@ export default function InspectPage() {
         ${showSidebar ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
         flex flex-col
       `}>
-        {/* Sidebar Header */}
-        <div className="flex-shrink-0 px-4 py-4 border-b border-border pt-safe">
+{/* Sidebar Header */}
+            <div className="flex-shrink-0 px-4 py-4 border-b border-border" style={{ paddingTop: 'max(env(safe-area-inset-top), 16px)' }}>
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-foreground font-sans">Inspection Progress</h2>
             <button 
@@ -462,82 +497,95 @@ export default function InspectPage() {
           </div>
         </div>
 
-        {/* Zones and Steps List */}
-        <div className="flex-1 overflow-y-auto native-scroll">
-          {zones.map((zone, zoneIdx) => (
-            <div key={zone.id} className="border-b border-border">
-              <div className="px-4 py-2.5 bg-secondary/30">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider font-sans">{zone.name}</p>
-              </div>
-              
-              {zone.items.map((item, itemIdx) => (
-                <div key={item.id} className="px-3 py-2">
-                  <button
-                    onClick={() => {
-                      setPosition({ zoneIndex: zoneIdx, itemIndex: itemIdx, stepIndex: 0 });
-                      setShowSidebar(false);
-                    }}
-                    className="w-full text-left"
-                  >
-                    <p className="text-sm font-medium text-foreground font-sans">{item.title}</p>
-                  </button>
-                  
-                  <div className="mt-1 space-y-0.5">
-                    {item.steps.map((step, stepIdx) => {
-                      const result = getResult(item.id, stepIdx);
-                      const isCurrentStep = zoneIdx === position.zoneIndex && 
-                                           itemIdx === position.itemIndex && 
-                                           stepIdx === position.stepIndex;
-                      
-                      return (
+{/* Zones and Steps List */}
+            <div className="flex-1 overflow-y-auto native-scroll">
+              {zones.map((zone, zoneIdx) => {
+                const isCurrentZone = zoneIdx === position.zoneIndex;
+                const isCollapsed = collapsedZones.has(zone.id);
+                
+                return (
+                  <div key={zone.id} className="border-b border-border">
+                    {/* Collapsible Zone Header */}
+                    <button
+                      onClick={() => toggleZoneCollapse(zone.id)}
+                      className={`w-full px-4 py-2.5 flex items-center justify-between transition-colors ${
+                        isCurrentZone ? 'bg-secondary/50' : 'bg-secondary/30 hover:bg-secondary/40'
+                      }`}
+                    >
+                      <p className={`text-xs font-semibold uppercase tracking-wider font-sans ${
+                        isCurrentZone ? 'text-foreground' : 'text-muted-foreground'
+                      }`}>{zone.name}</p>
+                      <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform ${
+                        isCollapsed ? '-rotate-90' : ''
+                      }`} />
+                    </button>
+                    
+                    {/* Collapsible Content */}
+                    {!isCollapsed && zone.items.map((item, itemIdx) => (
+                      <div key={item.id} className="px-3 py-2">
                         <button
-                          key={stepIdx}
                           onClick={() => {
-                            setPosition({ zoneIndex: zoneIdx, itemIndex: itemIdx, stepIndex: stepIdx });
+                            setPosition({ zoneIndex: zoneIdx, itemIndex: itemIdx, stepIndex: 0 });
                             setShowSidebar(false);
                           }}
-                          className={`w-full flex items-center gap-2 py-1.5 px-2 rounded text-left transition-colors ${
-                            isCurrentStep ? 'bg-secondary' : 'hover:bg-secondary/50'
-                          }`}
+                          className="w-full text-left"
                         >
-                          <div className="w-4 h-4 flex items-center justify-center flex-shrink-0">
-                            {result ? (
-                              result.rating === 'good' ? (
-                                <Check className="w-3.5 h-3.5 text-green-500" />
-                              ) : result.rating === 'fail' ? (
-                                <X className="w-3.5 h-3.5 text-red-500" />
-                              ) : (
-                                <AlertTriangle className="w-3.5 h-3.5 text-yellow-500" />
-                              )
-                            ) : (
-                              <div className="w-1.5 h-1.5 rounded-full bg-muted-foreground/30" />
-                            )}
-                          </div>
-                          
-                          <span className={`text-xs font-sans flex-1 leading-tight ${
-                            result 
-                              ? 'line-through text-muted-foreground/60' 
-                              : isCurrentStep 
-                                ? 'text-foreground font-medium' 
-                                : 'text-muted-foreground'
-                          }`}>
-                            {step.instruction.length > 35 
-                              ? step.instruction.substring(0, 35) + '...' 
-                              : step.instruction}
-                          </span>
-                          
-                          {isCurrentStep && (
-                            <ChevronRight className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
-                          )}
+                          <p className="text-sm font-medium text-foreground font-sans">{item.title}</p>
                         </button>
-                      );
-                    })}
+                        
+                        <div className="mt-1 space-y-0.5">
+                          {item.steps.map((step, stepIdx) => {
+                            const result = getResult(item.id, stepIdx);
+                            const isCurrentStep = zoneIdx === position.zoneIndex && 
+                                                 itemIdx === position.itemIndex && 
+                                                 stepIdx === position.stepIndex;
+                            
+                            return (
+                              <button
+                                key={stepIdx}
+                                onClick={() => {
+                                  setPosition({ zoneIndex: zoneIdx, itemIndex: itemIdx, stepIndex: stepIdx });
+                                  setShowSidebar(false);
+                                }}
+                                className={`w-full flex items-center gap-2 py-1.5 px-2 rounded text-left transition-colors ${
+                                  isCurrentStep ? 'bg-secondary' : 'hover:bg-secondary/50'
+                                }`}
+                              >
+                                <div className="w-4 h-4 flex items-center justify-center flex-shrink-0">
+                                  {result ? (
+                                    result.rating === 'good' ? (
+                                      <Check className="w-3.5 h-3.5 text-green-500" />
+                                    ) : result.rating === 'fail' ? (
+                                      <X className="w-3.5 h-3.5 text-red-500" />
+                                    ) : (
+                                      <AlertTriangle className="w-3.5 h-3.5 text-yellow-500" />
+                                    )
+                                  ) : (
+                                    <div className="w-1.5 h-1.5 rounded-full bg-muted-foreground/30" />
+                                  )}
+                                </div>
+                                
+                                <span className={`text-xs font-sans flex-1 leading-tight ${
+                                  result 
+                                    ? 'line-through text-muted-foreground/60' 
+                                    : isCurrentStep 
+                                      ? 'text-foreground font-medium' 
+                                      : 'text-muted-foreground'
+                                }`}>
+                                  {step.instruction.length > 35 
+                                    ? step.instruction.substring(0, 35) + '...' 
+                                    : step.instruction}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
-          ))}
-        </div>
 
         {/* Sidebar Footer */}
         <div className="flex-shrink-0 px-4 py-4 border-t border-border pb-safe">
@@ -561,7 +609,7 @@ export default function InspectPage() {
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Header */}
-        <header className="flex-shrink-0 px-4 py-3 flex items-center justify-between pt-safe">
+        <header className="flex-shrink-0 px-4 py-3 flex items-center justify-between" style={{ paddingTop: 'max(env(safe-area-inset-top), 12px)' }}>
           <button 
             onClick={() => setShowSidebar(true)}
             className="lg:hidden w-10 h-10 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
@@ -644,16 +692,25 @@ export default function InspectPage() {
               transition: cardState === 'swiping' ? 'none' : 'all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)',
             }}
           >
-            {/* Reference Image */}
-            {stepData.step.referenceImageUrl && (
+            {/* Reference Image or Item Image */}
+            {(stepData.step.referenceImageUrl || stepData.item.referenceImageUrl) ? (
               <div className="mb-4 rounded-xl overflow-hidden bg-secondary/30 aspect-video">
                 <img 
-                  src={stepData.step.referenceImageUrl} 
+                  src={stepData.step.referenceImageUrl || stepData.item.referenceImageUrl} 
                   alt={stepData.item.title}
                   className="w-full h-full object-cover"
                 />
               </div>
-            )}
+            ) : inferStepType(stepData.step) === 'locate' ? (
+              <a
+                href={getImageSearchUrl(stepData.item, stepData.step)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mb-4 rounded-xl bg-secondary/30 aspect-video flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
+              >
+                <span className="text-sm font-sans underline">Search for reference image</span>
+              </a>
+            ) : null}
 
             {/* Location Badge */}
             <div className="flex items-center gap-2 bg-secondary rounded-full px-3 py-2 mb-4 self-start">
