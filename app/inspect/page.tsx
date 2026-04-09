@@ -88,6 +88,7 @@ export default function InspectPage() {
   const [stepData, setStepData] = useState<CurrentStepData | null>(null);
   const [inputMode, setInputMode] = useState<InputMode>('none');
   const [explanation, setExplanation] = useState('');
+  const [severity, setSeverity] = useState(2); // 1=minor, 2=moderate, 3=major, 4=critical
   const [chatMessage, setChatMessage] = useState('');
   const [showSidebar, setShowSidebar] = useState(false);
   const [photos, setPhotos] = useState<string[]>([]);
