@@ -148,7 +148,7 @@ export const ZONES: InspectionZone[] = [
         title: 'GEN-Y Gooseneck Hitch',
         description: 'Inspect hitch assembly and mounting',
         location: 'Front of trailer - underneath, visible from front',
-        referenceImageUrl: '/images/ref/geny-hitch.jpg',
+        referenceImageUrl: G3970_IMAGES.exterior.pinBox,
         referenceImageCaption: 'GEN-Y gooseneck coupler showing locking handle and safety chain anchors',
         steps: [
           {
