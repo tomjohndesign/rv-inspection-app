@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useChatInspectionStore } from '@/lib/chat-inspection-store';
 import { getTotalItemCount, ZONES } from '@/lib/inspection-data';
+import { G3970_IMAGES } from '@/lib/rv-images';
 import { Terminal, ArrowRight } from 'lucide-react';
 
 export default function HomePage() {
@@ -23,14 +24,23 @@ export default function HomePage() {
     <main className="h-[100dvh] flex flex-col bg-background">
       {/* Scrollable Content */}
       <div className="flex-1 overflow-auto px-4 py-6" style={{ paddingTop: 'max(env(safe-area-inset-top), 24px)', paddingBottom: '140px', scrollbarWidth: 'none' }}>
-        {/* Header */}
-        <div className="mb-6">
-          <div className="flex items-center gap-2 mb-4">
-            <Terminal className="w-5 h-5" />
-            <span className="text-sm text-muted-foreground">rv-inspect v2.0</span>
+        {/* Hero Image */}
+        <div className="relative rounded-2xl overflow-hidden mb-6 aspect-[16/9] bg-secondary">
+          <img 
+            src={G3970_IMAGES.exterior.tripleAxle} 
+            alt="Brinkley Model G 3970"
+            className="w-full h-full object-cover"
+            referrerPolicy="no-referrer"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+          <div className="absolute bottom-0 left-0 right-0 p-4">
+            <div className="flex items-center gap-2 mb-1">
+              <Terminal className="w-4 h-4 text-white/70" />
+              <span className="text-xs text-white/70">rv-inspect v2.0</span>
+            </div>
+            <h1 className="text-xl font-semibold tracking-tight text-white">G3970 Inspector</h1>
+            <p className="text-sm text-white/80">2026 Brinkley Model G</p>
           </div>
-          <h1 className="text-xl font-semibold tracking-tight">G3970 Inspector</h1>
-          <p className="text-sm text-muted-foreground">2026 Brinkley Model G</p>
         </div>
 
         {/* Stats Grid */}
@@ -52,6 +62,21 @@ export default function HomePage() {
             {['Queen Master', 'Double Queens', 'MORryde IS', 'Slide Toppers', 'Double Pane', 'GEN-Y Hitch'].map((opt) => (
               <span key={opt} className="text-sm border border-border rounded-lg px-2 py-1">{opt}</span>
             ))}
+          </div>
+        </div>
+
+        {/* Floorplan */}
+        <div className="border border-border rounded-xl overflow-hidden mb-4 bg-card">
+          <div className="p-4 pb-2">
+            <p className="text-sm text-muted-foreground">Floorplan</p>
+          </div>
+          <div className="px-2 pb-2">
+            <img 
+              src={G3970_IMAGES.floorplan.gallery} 
+              alt="G3970 Floorplan"
+              className="w-full h-auto rounded-lg"
+              referrerPolicy="no-referrer"
+            />
           </div>
         </div>
 

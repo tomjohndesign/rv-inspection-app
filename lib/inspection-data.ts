@@ -1,3 +1,5 @@
+import { G3970_IMAGES } from './rv-images';
+
 export type InspectionStatus = 'pending' | 'good' | 'concern' | 'fail';
 
 // Step types determine how the UI renders:
@@ -146,7 +148,7 @@ export const ZONES: InspectionZone[] = [
         title: 'GEN-Y Gooseneck Hitch',
         description: 'Inspect hitch assembly and mounting',
         location: 'Front of trailer - underneath, visible from front',
-        referenceImageUrl: '/images/ref/geny-hitch.jpg',
+        referenceImageUrl: G3970_IMAGES.exterior.pinBox,
         referenceImageCaption: 'GEN-Y gooseneck coupler showing locking handle and safety chain anchors',
         steps: [
           {
@@ -2728,6 +2730,8 @@ export const ZONES: InspectionZone[] = [
         title: 'Kitchen Island & Flip-Up Counter',
         description: 'Inspect island and countertop extension',
         location: 'Kitchen - peninsula island',
+        referenceImageUrl: G3970_IMAGES.kitchen.islandCabinets,
+        referenceImageCaption: 'Kitchen island with lower cabinet storage',
         videoReference: 'Flip-Up Island Countertop - Operation Overview',
         steps: [
           {
@@ -2995,6 +2999,8 @@ export const ZONES: InspectionZone[] = [
         title: 'Main Bathroom Complete',
         description: 'Full inspection of main bathroom',
         location: 'Main bathroom off hallway',
+        referenceImageUrl: G3970_IMAGES.bathroom.main,
+        referenceImageCaption: 'Main bathroom with porcelain toilet and shower',
         steps: [
           {
             instruction: 'Check bathroom door operation',
@@ -3100,6 +3106,8 @@ export const ZONES: InspectionZone[] = [
         title: 'Garage Floor & Walls',
         description: 'Inspect garage flooring and walls',
         location: 'Garage - 11\' flex space',
+        referenceImageUrl: G3970_IMAGES.garage.tieDownTracks,
+        referenceImageCaption: 'Garage floor with tie-down tracks',
         steps: [
           {
             instruction: 'Walk entire garage floor',
