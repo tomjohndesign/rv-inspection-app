@@ -913,6 +913,22 @@ export default function InspectPage() {
               </div>
             )}
 
+            {/* Reference Image - show for locate steps when available */}
+            {stepData.step.type === 'locate' && stepData.item.referenceImageUrl && (
+              <div className="mb-4 rounded-xl overflow-hidden border border-border">
+                <img 
+                  src={stepData.item.referenceImageUrl} 
+                  alt={stepData.item.title}
+                  className="w-full h-40 object-cover"
+                />
+                {stepData.item.referenceImageCaption && (
+                  <p className="text-xs text-muted-foreground p-2 bg-secondary/50">
+                    {stepData.item.referenceImageCaption}
+                  </p>
+                )}
+              </div>
+            )}
+
             {/* Main Instruction */}
             <h2 className="text-2xl font-normal text-foreground leading-tight mb-3">
               {stepData.step.instruction}
