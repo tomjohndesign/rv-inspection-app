@@ -2730,6 +2730,8 @@ export const ZONES: InspectionZone[] = [
         title: 'Kitchen Island & Flip-Up Counter',
         description: 'Inspect island and countertop extension',
         location: 'Kitchen - peninsula island',
+        referenceImageUrl: G3970_IMAGES.kitchen.islandCabinets,
+        referenceImageCaption: 'Kitchen island with lower cabinet storage',
         videoReference: 'Flip-Up Island Countertop - Operation Overview',
         steps: [
           {
@@ -2997,6 +2999,8 @@ export const ZONES: InspectionZone[] = [
         title: 'Main Bathroom Complete',
         description: 'Full inspection of main bathroom',
         location: 'Main bathroom off hallway',
+        referenceImageUrl: G3970_IMAGES.bathroom.main,
+        referenceImageCaption: 'Main bathroom with porcelain toilet and shower',
         steps: [
           {
             instruction: 'Check bathroom door operation',
