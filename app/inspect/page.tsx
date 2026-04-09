@@ -906,7 +906,7 @@ export default function InspectPage() {
             }}
           >
             {/* Location Badge - only show for locate steps */}
-            {stepData.step.type === 'locate' && stepData.item.location && (
+            {stepData.step.stepType === 'locate' && stepData.item.location && (
               <div className="flex items-center gap-2 bg-secondary rounded-full px-3 py-2 mb-4 self-start">
                 <MapPin className="w-4 h-4 text-muted-foreground flex-shrink-0" />
                 <p className="text-sm text-foreground">{stepData.item.location}</p>
@@ -914,7 +914,7 @@ export default function InspectPage() {
             )}
 
             {/* Reference Image - show for locate steps when available */}
-            {stepData.step.type === 'locate' && stepData.item.referenceImageUrl && (
+            {stepData.step.stepType === 'locate' && stepData.item.referenceImageUrl && (
               <div className="mb-4 rounded-xl overflow-hidden border border-border">
                 <img 
                   src={stepData.item.referenceImageUrl} 
