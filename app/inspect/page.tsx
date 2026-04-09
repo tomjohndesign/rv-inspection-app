@@ -102,9 +102,6 @@ export default function InspectPage() {
   const [sidebarDragStart, setSidebarDragStart] = useState(0);
   const [sidebarDragOffset, setSidebarDragOffset] = useState(0);
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
-  const [chatDragY, setChatDragY] = useState(0);
-  const [chatDragStart, setChatDragStart] = useState(0);
-  const [isDraggingChat, setIsDraggingChat] = useState(false);
   const chatInputRef = useRef<HTMLTextAreaElement>(null);
   
   // Photo viewer state
@@ -334,32 +331,8 @@ export default function InspectPage() {
   const handleCloseChat = useCallback(() => {
     setInputMode('none');
     setChatMessage('');
-    setChatDragY(0);
     setSwipeOffset({ x: 0, y: 0 });
   }, []);
-
-  const handleChatTouchStart = useCallback((e: React.TouchEvent) => {
-    setChatDragStart(e.touches[0].clientY);
-    setIsDraggingChat(true);
-  }, []);
-
-  const handleChatTouchMove = useCallback((e: React.TouchEvent) => {
-    if (!isDraggingChat) return;
-    const currentY = e.touches[0].clientY;
-    const delta = currentY - chatDragStart;
-    if (delta > 0) { // Only allow dragging down
-      setChatDragY(delta);
-    }
-  }, [isDraggingChat, chatDragStart]);
-
-  const handleChatTouchEnd = useCallback(() => {
-    setIsDraggingChat(false);
-    if (chatDragY > 150) {
-      handleCloseChat();
-    } else {
-      setChatDragY(0);
-    }
-  }, [chatDragY, handleCloseChat]);
 
   const handleOpenCamera = useCallback(() => {
     triggerHaptic('light');
@@ -513,12 +486,8 @@ export default function InspectPage() {
     
     startPos.current = { x: clientX, y: clientY };
     currentPos.current = { x: clientX, y: clientY };
-    dragDirection.current = 'none'; // Reset direction lock
     setIsDragging(true);
   }, [inputMode, cardState]);
-
-  // Track locked direction after dead zone
-  const dragDirection = useRef<'none' | 'horizontal' | 'vertical'>('none');
 
   const handleTouchMove = useCallback((e: React.TouchEvent | React.MouseEvent) => {
     if (!isDragging || inputMode !== 'none' || selectedPhoto || showSidebar) return;
@@ -533,29 +502,11 @@ export default function InspectPage() {
     const absX = Math.abs(rawDeltaX);
     const absY = Math.abs(rawDeltaY);
     
-    // Dead zone - 40px before we lock direction
-    const deadZone = 40;
-    
-    // Lock direction after leaving dead zone
-    if (dragDirection.current === 'none') {
-      if (absX > deadZone || absY > deadZone) {
-        dragDirection.current = absX > absY ? 'horizontal' : 'vertical';
-      }
-    }
-    
+    // Only allow horizontal swipes
     const resistance = 0.6;
-    let deltaX = 0;
-    let deltaY = 0;
+    const deltaX = rawDeltaX * resistance;
     
-    if (dragDirection.current === 'horizontal') {
-      deltaX = rawDeltaX * resistance;
-      deltaY = 0;
-    } else if (dragDirection.current === 'vertical') {
-      deltaX = 0;
-      deltaY = rawDeltaY * resistance;
-    }
-    
-    setSwipeOffset({ x: deltaX, y: deltaY });
+    setSwipeOffset({ x: deltaX, y: 0 });
   }, [isDragging, inputMode]);
 
   const handleTouchEnd = useCallback(() => {
@@ -570,24 +521,14 @@ export default function InspectPage() {
     // Increased threshold for bigger flick/long drag
     const swipeThreshold = 200;
     
-    // Only process on release, not during drag
-    if (absX > swipeThreshold && absX > absY) {
+    // Only process horizontal swipes on release
+    if (absX > swipeThreshold) {
       if (rawDeltaX > 0) {
         if (requiresRating) handlePass();
         else handleNext();
         return;
       } else {
         if (requiresRating) handleFail();
-        return;
-      }
-    } else if (absY > swipeThreshold && absY > absX) {
-      if (rawDeltaY < 0) {
-        // Swipe up - open chat
-        handleOpenChat();
-        return;
-      } else {
-        // Swipe down - open camera
-        handleOpenCamera();
         return;
       }
     }
@@ -615,10 +556,8 @@ export default function InspectPage() {
   let cardOpacity = 1;
   
   if (isDragging) {
-    // Full vertical movement, slight horizontal rotation only for horizontal drags
-    const verticalOnly = Math.abs(swipeOffset.y) > Math.abs(swipeOffset.x);
-    const appliedRotation = verticalOnly ? 0 : rotation;
-    cardTransform = `translate(${swipeOffset.x}px, ${swipeOffset.y}px) rotate(${appliedRotation}deg)`;
+    // Horizontal swipe with rotation
+    cardTransform = `translate(${swipeOffset.x}px, 0) rotate(${rotation}deg)`;
   } else if (cardState === 'exiting') {
     const exitX = exitDirection === 'right' ? 500 : -500;
     const exitRotation = exitDirection === 'right' ? 20 : -20;
@@ -643,19 +582,8 @@ export default function InspectPage() {
   // Card fades out as you drag horizontally
   const cardFadeFromDrag = 1 - Math.min(0.6, horizontalProgress * 0.6);
   
-  // Vertical drag effects
-  const verticalProgress = Math.abs(swipeOffset.y) / 200;
-  const isDraggingUp = swipeOffset.y < -30 && Math.abs(swipeOffset.y) > Math.abs(swipeOffset.x);
-  const isDraggingDown = swipeOffset.y > 30 && Math.abs(swipeOffset.y) > Math.abs(swipeOffset.x);
-  
-  // Fade buttons when dragging vertically
-  const buttonOpacity = isDraggingUp || isDraggingDown ? Math.max(0, 1 - verticalProgress) : 1;
-  
-  // Show help/camera icons when dragging
-  const helpIconOpacity = isDraggingUp ? Math.min(1, verticalProgress * 2) : 0;
-  const cameraIconOpacity = isDraggingDown ? Math.min(1, verticalProgress * 2) : 0;
-  const helpIconScale = isDraggingUp ? (swipeOffset.y < -200 ? 1.3 : 0.5 + (verticalProgress * 0.7)) : 0.5;
-  const cameraIconScale = isDraggingDown ? (swipeOffset.y > 200 ? 1.3 : 0.5 + (verticalProgress * 0.7)) : 0.5;
+  // Button opacity (always visible since no vertical drag)
+  const buttonOpacity = 1;
 
   // Progress calculation
   let totalSteps = 0;
@@ -699,8 +627,8 @@ export default function InspectPage() {
           ${showSidebar ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
           flex flex-col h-full
         `}
-        style={{ 
-          width: typeof window !== 'undefined' && window.innerWidth < 1024 ? '80vw' : `${sidebarWidth}px`,
+        style={{
+          width: typeof window !== 'undefined' && window.innerWidth < 1024 ? '100vw' : `${sidebarWidth}px`,
           transform: showSidebar && sidebarDragOffset < 0 ? `translateX(${sidebarDragOffset}px)` : undefined,
           transition: sidebarDragOffset === 0 ? undefined : 'none',
         }}
@@ -958,27 +886,7 @@ export default function InspectPage() {
             <X className="w-24 h-24 text-red-500" strokeWidth={2.5} />
           </div>
           
-          {/* Help Icon - Bottom Middle (visible when swiping up) */}
-          <div 
-            className="absolute bottom-32 left-1/2 -translate-x-1/2 pointer-events-none z-0"
-            style={{ 
-              opacity: helpIconOpacity,
-              transform: `translateX(-50%) scale(${helpIconScale})`,
-            }}
-          >
-            <HelpCircle className="w-24 h-24 text-foreground" strokeWidth={2.5} />
-          </div>
-          
-          {/* Camera Icon - Top Middle (visible when swiping down) */}
-          <div 
-            className="absolute top-32 left-1/2 -translate-x-1/2 pointer-events-none z-0"
-            style={{ 
-              opacity: cameraIconOpacity,
-              transform: `translateX(-50%) scale(${cameraIconScale})`,
-            }}
-          >
-            <Camera className="w-24 h-24 text-foreground" strokeWidth={2.5} />
-          </div>
+
 
           {/* Card */}
           <div
@@ -997,11 +905,13 @@ export default function InspectPage() {
               transition: isDragging ? 'none' : 'all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)',
             }}
           >
-            {/* Location Badge */}
-            <div className="flex items-center gap-2 bg-secondary rounded-full px-3 py-2 mb-4 self-start">
-              <MapPin className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-              <p className="text-sm text-foreground">{stepData.item.location}</p>
-            </div>
+            {/* Location Badge - only show for locate steps */}
+            {stepData.step.type === 'locate' && stepData.item.location && (
+              <div className="flex items-center gap-2 bg-secondary rounded-full px-3 py-2 mb-4 self-start">
+                <MapPin className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                <p className="text-sm text-foreground">{stepData.item.location}</p>
+              </div>
+            )}
 
             {/* Main Instruction */}
             <h2 className="text-2xl font-normal text-foreground leading-tight mb-3">
@@ -1275,75 +1185,66 @@ export default function InspectPage() {
         </div>
       </div>
 
-      {/* Chat Sheet - 90% height */}
+      {/* Chat Page - Full Height */}
       {inputMode === 'chat' && (
-        <>
-          <div 
-            className="fixed inset-0 bg-black/60 z-40"
-            onClick={handleCloseChat}
-          />
+        <div className="fixed inset-0 z-50 bg-background flex flex-col">
+          {/* Header */}
+          <div className="flex-shrink-0 px-4 py-4 border-b border-border flex items-center justify-between" style={{ paddingTop: 'max(env(safe-area-inset-top), 16px)' }}>
+            <button 
+              onClick={handleCloseChat}
+              className="w-10 h-10 flex items-center justify-center rounded-xl text-white hover:bg-secondary/50 transition-colors"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <h1 className="text-base font-medium text-foreground">Help</h1>
+            <div className="w-10" /> {/* Spacer for alignment */}
+          </div>
           
-          <div 
-            className="fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border rounded-t-3xl flex flex-col transition-transform duration-300"
-            style={{ 
-              height: '90vh',
-              transform: `translateY(${chatDragY}px)`,
-            }}
-            onTouchStart={handleChatTouchStart}
-            onTouchMove={handleChatTouchMove}
-            onTouchEnd={handleChatTouchEnd}
-          >
-            {/* Drag Handle */}
-            <div className="flex justify-center pt-3 pb-2 cursor-grab active:cursor-grabbing">
-              <div className="w-10 h-1 bg-muted-foreground/30 rounded-full" />
-            </div>
-            
-            <div className="px-4 flex-shrink-0">
-              <div className="flex justify-center mb-4">
-                <div className="bg-secondary rounded-full px-4 py-2">
-                  <p className="text-sm text-foreground">
-                    I have a question about the {stepData.item.title}
-                  </p>
-                </div>
+          <div className="px-4 py-4 flex-shrink-0">
+            <div className="flex justify-center mb-4">
+              <div className="bg-secondary rounded-full px-4 py-2">
+                <p className="text-sm text-foreground">
+                  I have a question about the {stepData.item.title}
+                </p>
               </div>
-              
-              <p className="text-muted-foreground mb-4">What do you need help with?</p>
             </div>
             
-            <div className="flex-1 px-4 overflow-y-auto" style={{ scrollbarWidth: 'none' }} />
-            
-            <div className="px-4 pb-4 flex-shrink-0">
-              <div className="flex gap-2 items-end">
-                <div className="flex-1 bg-secondary border border-border rounded-xl p-3">
-                  <textarea
-                    ref={chatInputRef}
-                    value={chatMessage}
-                    onChange={(e) => setChatMessage(e.target.value)}
-                    onFocus={() => {
-                      setTimeout(() => {
-                        chatInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                      }, 300);
-                    }}
-                    placeholder="Type your question..."
-                    className="w-full bg-transparent text-foreground placeholder:text-muted-foreground resize-none text-base min-h-[40px]"
-                    rows={1}
-                  />
-                  <div className="flex items-center justify-between mt-2">
-                    <button className="text-muted-foreground hover:text-foreground transition-colors">
-                      <span className="text-xl">+</span>
-                    </button>
-                    <button 
-                      className="w-10 h-10 flex items-center justify-center rounded-xl bg-foreground text-background hover:bg-foreground/90 transition-colors"
-                      onClick={handleCloseChat}
-                    >
-                      <ArrowUp className="w-5 h-5" />
-                    </button>
-                  </div>
+            <p className="text-muted-foreground mb-4">What do you need help with?</p>
+          </div>
+          
+          <div className="flex-1 px-4 overflow-y-auto" style={{ scrollbarWidth: 'none' }} />
+          
+          <div className="px-4 flex-shrink-0" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 16px)' }}>
+            <div className="flex gap-2 items-end">
+              <div className="flex-1 bg-secondary border border-border rounded-xl p-3">
+                <textarea
+                  ref={chatInputRef}
+                  value={chatMessage}
+                  onChange={(e) => setChatMessage(e.target.value)}
+                  onFocus={() => {
+                    setTimeout(() => {
+                      chatInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }, 300);
+                  }}
+                  placeholder="Type your question..."
+                  className="w-full bg-transparent text-foreground placeholder:text-muted-foreground resize-none text-base min-h-[40px]"
+                  rows={1}
+                />
+                <div className="flex items-center justify-between mt-2">
+                  <button className="text-muted-foreground hover:text-foreground transition-colors">
+                    <span className="text-xl">+</span>
+                  </button>
+                  <button 
+                    className="w-10 h-10 flex items-center justify-center rounded-xl bg-foreground text-background hover:bg-foreground/90 transition-colors"
+                    onClick={handleCloseChat}
+                  >
+                    <ArrowUp className="w-5 h-5" />
+                  </button>
                 </div>
               </div>
             </div>
           </div>
-        </>
+        </div>
       )}
 
       {/* Photo Viewer */}
