@@ -924,7 +924,7 @@ export default function InspectPage() {
 
         {/* Title */}
         <div className="flex-shrink-0 px-4 pb-2">
-          <h1 className="text-2xl font-bold text-foreground leading-tight tracking-tight">
+          <h1 className="text-base font-medium text-foreground leading-tight tracking-tight">
             {stepData.item.title}
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
@@ -1004,7 +1004,7 @@ export default function InspectPage() {
             </div>
 
             {/* Main Instruction */}
-            <h2 className="text-xl font-semibold text-foreground leading-tight mb-3">
+            <h2 className="text-2xl font-normal text-foreground leading-tight mb-3">
               {stepData.step.instruction}
             </h2>
 
