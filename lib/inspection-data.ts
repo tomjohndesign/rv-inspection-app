@@ -1,3 +1,5 @@
+import { G3970_IMAGES } from './rv-images';
+
 export type InspectionStatus = 'pending' | 'good' | 'concern' | 'fail';
 
 // Step types determine how the UI renders:
