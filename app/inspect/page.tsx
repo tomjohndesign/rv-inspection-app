@@ -6,7 +6,6 @@ import {
   Check, 
   AlertTriangle, 
   X,
-  MapPin,
   Menu,
   MessageCircle,
   Camera,
@@ -905,14 +904,6 @@ export default function InspectPage() {
               transition: isDragging ? 'none' : 'all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)',
             }}
           >
-            {/* Location Badge - only show for locate steps */}
-            {stepData.step.stepType === 'locate' && stepData.item.location && (
-              <div className="flex items-center gap-2 bg-secondary rounded-full px-3 py-2 mb-4 self-start">
-                <MapPin className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-                <p className="text-sm text-foreground">{stepData.item.location}</p>
-              </div>
-            )}
-
             {/* Reference Image - show for locate steps when available */}
             {stepData.step.stepType === 'locate' && stepData.item.referenceImageUrl && (
               <div className="mb-4 rounded-xl overflow-hidden border border-border">
