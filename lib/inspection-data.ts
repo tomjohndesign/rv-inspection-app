@@ -3100,6 +3100,8 @@ export const ZONES: InspectionZone[] = [
         title: 'Garage Floor & Walls',
         description: 'Inspect garage flooring and walls',
         location: 'Garage - 11\' flex space',
+        referenceImageUrl: G3970_IMAGES.garage.tieDownTracks,
+        referenceImageCaption: 'Garage floor with tie-down tracks',
         steps: [
           {
             instruction: 'Walk entire garage floor',
