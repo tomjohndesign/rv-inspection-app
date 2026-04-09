@@ -862,9 +862,9 @@ export default function InspectPage() {
 
         {/* Card Area */}
         <main className="flex-1 px-4 py-2 overflow-visible relative flex flex-col min-h-0">
-          {/* Pass Overlay - Right Edge */}
+          {/* Pass Overlay - Left Edge (revealed when swiping right) */}
           <div 
-            className="absolute top-1/2 right-8 -translate-y-1/2 pointer-events-none z-0"
+            className="absolute top-1/2 left-8 -translate-y-1/2 pointer-events-none z-0"
             style={{ 
               opacity: passOpacity,
               transform: `translateY(-50%) scale(${passScale})`,
@@ -874,9 +874,9 @@ export default function InspectPage() {
             <Check className="w-24 h-24 text-green-500" strokeWidth={2.5} />
           </div>
           
-          {/* Fail Overlay - Left Edge */}
+          {/* Fail Overlay - Right Edge (revealed when swiping left) */}
           <div 
-            className="absolute top-1/2 left-8 -translate-y-1/2 pointer-events-none z-0"
+            className="absolute top-1/2 right-8 -translate-y-1/2 pointer-events-none z-0"
             style={{ 
               opacity: failOpacity,
               transform: `translateY(-50%) scale(${failScale})`,
