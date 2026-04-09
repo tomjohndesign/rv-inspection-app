@@ -55,6 +55,20 @@ export default function HomePage() {
           </div>
         </div>
 
+        {/* Floorplan */}
+        <div className="border border-border rounded-xl overflow-hidden mb-4 bg-card">
+          <div className="p-4 pb-2">
+            <p className="text-sm text-muted-foreground">Floorplan</p>
+          </div>
+          <div className="px-2 pb-2">
+            <img 
+              src={G3970_IMAGES.floorplan.gallery} 
+              alt="G3970 Floorplan"
+              className="w-full h-auto rounded-lg"
+            />
+          </div>
+        </div>
+
         {/* Recalls */}
         <div className="border border-border rounded-xl p-4 mb-4 bg-card">
           <p className="text-sm text-muted-foreground mb-1">Active recalls</p>
