@@ -1127,60 +1127,6 @@ export default function InspectPage() {
                 </button>
               </div>
             </div>
-          ) : inputMode === 'fail' ? (
-            <div className="space-y-3">
-              <div className="bg-card border border-border rounded-2xl p-4">
-                <p className="text-sm font-medium mb-2 text-red-500">
-                  What failed? Describe the issue:
-                </p>
-                <textarea
-                  value={explanation}
-                  onChange={(e) => setExplanation(e.target.value)}
-                  placeholder="Be specific about what you observed..."
-                  className="w-full min-h-[80px] bg-input border border-border text-foreground placeholder:text-muted-foreground rounded-xl p-3 resize-none text-sm"
-                  autoFocus
-                />
-              </div>
-              
-              {/* Severity Slider */}
-              <div className="bg-card border border-border rounded-2xl p-4">
-                <p className="text-sm font-medium mb-3 text-foreground">
-                  Severity level
-                </p>
-                <div className="space-y-3">
-                  <input
-                    type="range"
-                    min="1"
-                    max="4"
-                    value={severity}
-                    onChange={(e) => setSeverity(Number(e.target.value))}
-                    className="w-full h-2 bg-secondary rounded-full appearance-none cursor-pointer accent-red-500"
-                  />
-                  <div className="flex justify-between text-xs">
-                    <span className={`${severity === 1 ? 'text-yellow-500 font-medium' : 'text-muted-foreground'}`}>Minor</span>
-                    <span className={`${severity === 2 ? 'text-orange-500 font-medium' : 'text-muted-foreground'}`}>Moderate</span>
-                    <span className={`${severity === 3 ? 'text-red-500 font-medium' : 'text-muted-foreground'}`}>Major</span>
-                    <span className={`${severity === 4 ? 'text-red-700 font-medium' : 'text-muted-foreground'}`}>Critical</span>
-                  </div>
-                </div>
-              </div>
-              
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setInputMode('none')}
-                  className="flex-1 h-14 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSubmitFail}
-                  className="flex-1 h-14 flex items-center justify-center gap-2 rounded-xl bg-red-500 text-white hover:bg-red-600 transition-colors"
-                >
-                  <X className="w-5 h-5" />
-                  Save failure
-                </button>
-              </div>
-            </div>
           ) : null}
         </div>
       </div>
@@ -1242,6 +1188,118 @@ export default function InspectPage() {
                   </button>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Fail Page - Full Height Card Style */}
+      {inputMode === 'fail' && (
+        <div className="fixed inset-0 z-50 bg-background flex flex-col">
+          {/* Header */}
+          <div className="flex-shrink-0 px-4 py-4 border-b border-border flex items-center justify-between" style={{ paddingTop: 'max(env(safe-area-inset-top), 16px)' }}>
+            <button 
+              onClick={() => setInputMode('none')}
+              className="w-10 h-10 flex items-center justify-center rounded-xl text-white hover:bg-secondary/50 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <h1 className="text-base font-medium text-red-500">Report Issue</h1>
+            <div className="w-10" />
+          </div>
+          
+          {/* Content - Card Style */}
+          <div className="flex-1 px-4 py-6 overflow-y-auto">
+            <div className="max-w-xl mx-auto">
+              {/* Step Info Card */}
+              <div className="bg-card border border-red-500/30 rounded-2xl p-5 mb-6">
+                <div className="flex items-start gap-3 mb-4">
+                  <div className="w-10 h-10 rounded-full bg-red-500/10 flex items-center justify-center flex-shrink-0">
+                    <AlertTriangle className="w-5 h-5 text-red-500" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-medium text-foreground">{stepData.item.title}</h2>
+                    <p className="text-sm text-muted-foreground">{stepData.step.instruction}</p>
+                  </div>
+                </div>
+                
+                {/* Issue Description */}
+                <div className="mb-4">
+                  <label className="text-sm font-medium text-foreground mb-2 block">
+                    Describe the issue
+                  </label>
+                  <textarea
+                    value={explanation}
+                    onChange={(e) => setExplanation(e.target.value)}
+                    placeholder="What did you observe? Be specific..."
+                    className="w-full min-h-[100px] bg-background border border-border text-foreground placeholder:text-muted-foreground rounded-xl p-3 resize-none text-base outline-none focus:border-red-500/50"
+                    autoFocus
+                  />
+                </div>
+                
+                {/* Severity */}
+                <div>
+                  <label className="text-sm font-medium text-foreground mb-3 block">
+                    Severity
+                  </label>
+                  <div className="grid grid-cols-4 gap-2">
+                    {[
+                      { level: 1, label: 'Minor', color: 'yellow' },
+                      { level: 2, label: 'Moderate', color: 'orange' },
+                      { level: 3, label: 'Major', color: 'red' },
+                      { level: 4, label: 'Critical', color: 'red' },
+                    ].map(({ level, label, color }) => (
+                      <button
+                        key={level}
+                        onClick={() => setSeverity(level)}
+                        className={`py-3 px-2 rounded-xl text-sm font-medium transition-all ${
+                          severity === level
+                            ? level === 1 ? 'bg-yellow-500 text-black'
+                            : level === 2 ? 'bg-orange-500 text-white'
+                            : level === 3 ? 'bg-red-500 text-white'
+                            : 'bg-red-700 text-white'
+                            : 'bg-secondary text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              
+              {/* Photo Section */}
+              {photos.length > 0 && (
+                <div className="mb-6">
+                  <p className="text-sm font-medium text-foreground mb-2">Photos attached</p>
+                  <div className="flex gap-2 overflow-x-auto pb-2">
+                    {photos.map((photo, idx) => (
+                      <div key={idx} className="w-16 h-16 rounded-lg overflow-hidden flex-shrink-0 border border-border">
+                        <img src={photo} alt="" className="w-full h-full object-cover" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+          
+          {/* Bottom Actions */}
+          <div className="flex-shrink-0 px-4 py-3 border-t border-border" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 16px)' }}>
+            <div className="max-w-xl mx-auto flex gap-3">
+              <button
+                onClick={() => setInputMode('none')}
+                className="flex-1 h-14 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSubmitFail}
+                className="flex-1 h-14 flex items-center justify-center gap-2 rounded-xl bg-red-500 text-white hover:bg-red-600 transition-colors font-medium"
+              >
+                <AlertTriangle className="w-5 h-5" />
+                Report Issue
+              </button>
             </div>
           </div>
         </div>
