@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useChatInspectionStore } from '@/lib/chat-inspection-store';
 import { getTotalItemCount, ZONES } from '@/lib/inspection-data';
 import { G3970_IMAGES } from '@/lib/rv-images';
-import { Terminal, ArrowRight } from 'lucide-react';
+import { Terminal, ArrowRight, Images } from 'lucide-react';
 
 export default function HomePage() {
   const router = useRouter();
