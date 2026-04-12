@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useChatInspectionStore } from '@/lib/chat-inspection-store';
 import { getTotalItemCount, ZONES } from '@/lib/inspection-data';
 import { G3970_IMAGES } from '@/lib/rv-images';
-import { Terminal, ArrowRight } from 'lucide-react';
+import { Terminal, ArrowRight, Images } from 'lucide-react';
 
 export default function HomePage() {
   const router = useRouter();
@@ -65,19 +65,36 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Floorplan */}
-        <div className="border border-border rounded-xl overflow-hidden mb-4 bg-card">
-          <div className="p-4 pb-2">
-            <p className="text-sm text-muted-foreground">Floorplan</p>
+        {/* Floorplan & Gallery */}
+        <div className="grid grid-cols-2 gap-3 mb-4">
+          {/* Floorplan */}
+          <div className="border border-border rounded-xl overflow-hidden bg-card">
+            <div className="p-3 pb-2">
+              <p className="text-xs text-muted-foreground">Floorplan</p>
+            </div>
+            <div className="px-2 pb-2">
+              <img 
+                src={G3970_IMAGES.floorplan.gallery} 
+                alt="G3970 Floorplan"
+                className="w-full h-auto rounded-lg"
+                referrerPolicy="no-referrer"
+              />
+            </div>
           </div>
-          <div className="px-2 pb-2">
-            <img 
-              src={G3970_IMAGES.floorplan.gallery} 
-              alt="G3970 Floorplan"
-              className="w-full h-auto rounded-lg"
-              referrerPolicy="no-referrer"
-            />
-          </div>
+
+          {/* Gallery Button */}
+          <button
+            onClick={() => router.push('/gallery')}
+            className="border border-border rounded-xl bg-card p-3 flex flex-col items-center justify-center gap-2 hover:bg-secondary/50 transition-colors active:scale-95"
+          >
+            <div className="w-12 h-12 rounded-full bg-secondary flex items-center justify-center">
+              <Images className="w-6 h-6 text-foreground" />
+            </div>
+            <div className="text-center">
+              <p className="text-sm font-medium">Photo Gallery</p>
+              <p className="text-xs text-muted-foreground">View all images</p>
+            </div>
+          </button>
         </div>
 
         {/* Recalls */}
