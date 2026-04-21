@@ -1202,9 +1202,8 @@ export default function InspectPage() {
 
       {/* Fail Page - Full Height Card Style */}
       {inputMode === 'fail' && (
-        <div
-          className="fixed inset-y-0 right-0 z-50 bg-background flex flex-col"
-          style={{ left: typeof window !== 'undefined' && window.innerWidth >= 1024 ? `${sidebarWidth}px` : 0 }}
+        <div className="fixed inset-y-0 right-0 z-50 bg-background flex flex-col left-0 lg:left-[var(--sidebar-w)]"
+          style={{ '--sidebar-w': `${sidebarWidth}px` } as React.CSSProperties}
         >
           {/* Header */}
           <div className="flex-shrink-0 px-4 py-4 border-b border-border flex items-center justify-between" style={{ paddingTop: 'max(env(safe-area-inset-top), 16px)' }}>
