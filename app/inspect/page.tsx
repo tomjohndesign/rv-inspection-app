@@ -921,7 +921,7 @@ export default function InspectPage() {
             )}
 
             {/* Main Instruction */}
-            <h2 className="text-2xl font-normal text-foreground leading-tight mb-3">
+            <h2 className="text-2xl lg:text-5xl font-normal text-foreground leading-tight mb-3">
               {stepData.step.instruction}
             </h2>
 
