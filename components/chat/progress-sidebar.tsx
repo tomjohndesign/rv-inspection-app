@@ -16,7 +16,7 @@ interface ProgressSidebarProps {
 
 export function ProgressSidebar({ isOpen, onClose, onJumpToItem, inline = false }: ProgressSidebarProps) {
   const router = useRouter();
-  const { ratings, getOverallProgress } = useChatInspectionStore();
+  const { results, getOverallProgress } = useChatInspectionStore();
   const [expandedZones, setExpandedZones] = useState<Set<string>>(new Set());
   
   const allItems = ZONES.flatMap(z => z.items.map(item => ({ id: item.id, steps: item.steps })));
@@ -35,10 +35,13 @@ export function ProgressSidebar({ isOpen, onClose, onJumpToItem, inline = false 
     });
   };
   
-  // Get item status from ratings
+  // Derive item status from step results (worst rating wins)
   const getItemStatus = (itemId: string) => {
-    const rating = ratings[itemId];
-    return rating || null;
+    const itemResults = Object.values(results || {}).filter(r => r.itemId === itemId);
+    if (itemResults.length === 0) return null;
+    if (itemResults.some(r => r.rating === 'fail')) return 'fail';
+    if (itemResults.some(r => r.rating === 'concern')) return 'concern';
+    return 'good';
   };
   
   // Get zone stats
@@ -48,11 +51,11 @@ export function ProgressSidebar({ isOpen, onClose, onJumpToItem, inline = false 
     let failures = 0;
     
     for (const item of zone.items) {
-      const rating = ratings[item.id];
-      if (rating) {
+      const status = getItemStatus(item.id);
+      if (status) {
         completed++;
-        if (rating === 'concern') concerns++;
-        if (rating === 'fail') failures++;
+        if (status === 'concern') concerns++;
+        if (status === 'fail') failures++;
       }
     }
     
