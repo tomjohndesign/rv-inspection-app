@@ -663,7 +663,10 @@ export default function InspectionChatPage() {
   }
   
   return (
-    <div className="flex flex-col h-[100dvh] bg-background">
+    <div className="flex h-[100dvh] bg-background">
+      {/* Main column */}
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+
       {/* Header */}
       <header className="flex-shrink-0 border-b">
         <div className="flex items-center justify-between h-12 px-3">
@@ -812,16 +815,33 @@ export default function InspectionChatPage() {
         </div>
       </div>
       
-      {/* Progress Sidebar */}
-      <ProgressSidebar
-        isOpen={showSidebar}
-        onClose={() => setShowSidebar(false)}
-        onJumpToItem={(zoneId, itemId, itemTitle) => {
-          setCurrentContext(itemId, null);
-          sendToAPI(`Let's look at ${itemTitle} in the ${zoneId} area.`, messages);
-          setShowSidebar(false);
-        }}
-      />
+      </div>{/* end main column */}
+
+      {/* Desktop inline sidebar */}
+      <div className="hidden lg:flex lg:flex-col lg:w-72 lg:border-l lg:bg-card lg:h-full lg:overflow-hidden lg:flex-shrink-0">
+        <ProgressSidebar
+          isOpen={true}
+          inline={true}
+          onClose={() => {}}
+          onJumpToItem={(zoneId, itemId, itemTitle) => {
+            setCurrentContext(itemId, null);
+            sendToAPI(`Let's look at ${itemTitle} in the ${zoneId} area.`, messages);
+          }}
+        />
+      </div>
+
+      {/* Mobile overlay sidebar */}
+      <div className="lg:hidden">
+        <ProgressSidebar
+          isOpen={showSidebar}
+          onClose={() => setShowSidebar(false)}
+          onJumpToItem={(zoneId, itemId, itemTitle) => {
+            setCurrentContext(itemId, null);
+            sendToAPI(`Let's look at ${itemTitle} in the ${zoneId} area.`, messages);
+            setShowSidebar(false);
+          }}
+        />
+      </div>
     </div>
   );
 }

@@ -795,14 +795,14 @@ export default function InspectPage() {
           <div className="flex gap-2">
             <Link
               href="/"
-              className="flex-1 h-11 flex items-center justify-center gap-2 rounded-xl border border-border text-foreground hover:bg-secondary/50 text-sm transition-colors"
+              className="flex-1 h-11 flex items-center justify-center gap-2 rounded-lg border border-border text-foreground hover:bg-secondary/50 text-sm transition-colors"
             >
               <Home className="w-4 h-4" />
               <span>Home</span>
             </Link>
             <Link
               href="/chat/report"
-              className="flex-1 h-11 flex items-center justify-center rounded-xl bg-foreground text-background hover:bg-foreground/90 text-sm transition-colors"
+              className="flex-1 h-11 flex items-center justify-center rounded-lg bg-foreground text-background hover:bg-foreground/90 text-sm transition-colors"
             >
               Report
             </Link>
@@ -830,7 +830,7 @@ export default function InspectPage() {
         <header className="flex-shrink-0 px-4 py-3 flex items-center justify-between" style={{ paddingTop: 'max(env(safe-area-inset-top), 16px)' }}>
           <button 
             onClick={() => setShowSidebar(true)}
-            className="lg:hidden w-10 h-10 flex items-center justify-center rounded-xl text-white hover:bg-secondary/50 transition-colors"
+            className="lg:hidden w-10 h-10 flex items-center justify-center rounded-lg text-white hover:bg-secondary/50 transition-colors"
           >
             <Menu className="w-5 h-5" />
           </button>
@@ -843,7 +843,7 @@ export default function InspectPage() {
 
           <Link 
             href="/chat" 
-            className="w-10 h-10 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
+            className="w-10 h-10 flex items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
           >
             <MessageCircle className="w-5 h-5" />
           </Link>
@@ -1043,7 +1043,7 @@ export default function InspectPage() {
                 <button
                   onClick={handlePrevious}
                   disabled={stepData.isFirstStep}
-                  className="w-14 h-14 flex items-center justify-center rounded-xl border border-border text-white hover:bg-secondary/50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                  className="w-14 h-14 flex items-center justify-center rounded-lg border border-border text-white hover:bg-secondary/50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </button>
@@ -1051,7 +1051,7 @@ export default function InspectPage() {
                 {/* Fail */}
                 <button
                   onClick={handleFail}
-                  className="flex-1 h-14 flex items-center justify-center gap-2 rounded-xl border border-red-500/30 text-red-500 hover:bg-red-500/10 transition-colors"
+                  className="flex-1 h-14 flex items-center justify-center gap-2 rounded-lg border border-red-500/30 text-red-500 hover:bg-red-500/10 transition-colors"
                 >
                   <X className="w-6 h-6" />
                 </button>
@@ -1059,7 +1059,7 @@ export default function InspectPage() {
                 {/* Pass */}
                 <button
                   onClick={handlePass}
-                  className="flex-1 h-14 flex items-center justify-center gap-2 rounded-xl border border-green-500/30 text-green-500 hover:bg-green-500/10 transition-colors"
+                  className="flex-1 h-14 flex items-center justify-center gap-2 rounded-lg border border-green-500/30 text-green-500 hover:bg-green-500/10 transition-colors"
                 >
                   <Check className="w-6 h-6" />
                 </button>
@@ -1067,7 +1067,7 @@ export default function InspectPage() {
                 {/* Help */}
                 <button
                   onClick={handleOpenChat}
-                  className="w-14 h-14 flex items-center justify-center rounded-xl border border-border text-white hover:bg-secondary/50 transition-colors"
+                  className="w-14 h-14 flex items-center justify-center rounded-lg border border-border text-white hover:bg-secondary/50 transition-colors"
                 >
                   <HelpCircle className="w-5 h-5" />
                 </button>
@@ -1077,14 +1077,14 @@ export default function InspectPage() {
                 <button
                   onClick={handlePrevious}
                   disabled={stepData.isFirstStep}
-                  className="w-14 h-14 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                  className="w-14 h-14 flex items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </button>
 
                 <button
                   onClick={handleNext}
-                  className="flex-1 h-14 flex items-center justify-center gap-2 rounded-xl border border-border text-foreground hover:bg-secondary/50 transition-colors"
+                  className="flex-1 h-14 flex items-center justify-center gap-2 rounded-lg border border-border text-foreground hover:bg-secondary/50 transition-colors"
                 >
                   <span>Next</span>
                   <ArrowRight className="w-5 h-5" />
@@ -1092,7 +1092,7 @@ export default function InspectPage() {
 
           <button 
             onClick={handleOpenChat}
-            className="w-10 h-10 flex items-center justify-center rounded-xl text-white hover:bg-secondary/50 transition-colors"
+            className="w-10 h-10 flex items-center justify-center rounded-lg text-white hover:bg-secondary/50 transition-colors"
           >
             <MessageCircle className="w-5 h-5" />
           </button>
@@ -1111,19 +1111,19 @@ export default function InspectPage() {
                   value={voiceNote}
                   onChange={(e) => setVoiceNote(e.target.value)}
                   placeholder="Transcription will appear here..."
-                  className="w-full min-h-[60px] bg-input border border-border text-foreground placeholder:text-muted-foreground rounded-xl p-3 resize-none text-sm"
+                  className="w-full min-h-[60px] bg-input border border-border text-foreground placeholder:text-muted-foreground rounded-lg p-3 resize-none text-sm"
                 />
               </div>
               <div className="flex gap-2">
                 <button
                   onClick={() => { handleStopVoice(); setInputMode('none'); setVoiceNote(''); }}
-                  className="flex-1 h-14 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground transition-colors"
+                  className="flex-1 h-14 flex items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={() => { if (isRecording) handleStopVoice(); else handleStartVoice(); }}
-                  className={`flex-1 h-14 flex items-center justify-center gap-2 rounded-xl transition-colors ${
+                  className={`flex-1 h-14 flex items-center justify-center gap-2 rounded-lg transition-colors ${
                     isRecording 
                       ? 'bg-red-500 text-white hover:bg-red-600' 
                       : 'bg-foreground text-background hover:bg-foreground/90'
@@ -1145,7 +1145,7 @@ export default function InspectPage() {
           <div className="flex-shrink-0 px-4 py-4 border-b border-border flex items-center justify-between" style={{ paddingTop: 'max(env(safe-area-inset-top), 16px)' }}>
             <button 
               onClick={handleCloseChat}
-              className="w-10 h-10 flex items-center justify-center rounded-xl text-white hover:bg-secondary/50 transition-colors"
+              className="w-10 h-10 flex items-center justify-center rounded-lg text-white hover:bg-secondary/50 transition-colors"
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
@@ -1188,7 +1188,7 @@ export default function InspectPage() {
                     <span className="text-xl">+</span>
                   </button>
                   <button 
-                    className="w-10 h-10 flex items-center justify-center rounded-xl bg-foreground text-background hover:bg-foreground/90 transition-colors"
+                    className="w-10 h-10 flex items-center justify-center rounded-lg bg-foreground text-background hover:bg-foreground/90 transition-colors"
                     onClick={handleCloseChat}
                   >
                     <ArrowUp className="w-5 h-5" />
@@ -1202,12 +1202,14 @@ export default function InspectPage() {
 
       {/* Fail Page - Full Height Card Style */}
       {inputMode === 'fail' && (
-        <div className="fixed inset-0 z-50 bg-background flex flex-col">
+        <div className="fixed inset-y-0 right-0 z-50 bg-background flex flex-col left-0 lg:left-[var(--sidebar-w)]"
+          style={{ '--sidebar-w': `${sidebarWidth}px` } as React.CSSProperties}
+        >
           {/* Header */}
           <div className="flex-shrink-0 px-4 py-4 border-b border-border flex items-center justify-between" style={{ paddingTop: 'max(env(safe-area-inset-top), 16px)' }}>
             <button 
               onClick={() => setInputMode('none')}
-              className="w-10 h-10 flex items-center justify-center rounded-xl text-white hover:bg-secondary/50 transition-colors"
+              className="w-10 h-10 flex items-center justify-center rounded-lg text-white hover:bg-secondary/50 transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
@@ -1219,9 +1221,9 @@ export default function InspectPage() {
           <div className="flex-1 px-4 py-6 overflow-y-auto">
             <div className="max-w-xl mx-auto">
               {/* Step Info Card */}
-              <div className="bg-card border border-red-500/30 rounded-2xl p-5 mb-6">
+              <div className="bg-card border border-red-500/30 rounded-lg p-5 mb-6">
                 <div className="flex items-start gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-full bg-red-500/10 flex items-center justify-center flex-shrink-0">
+                  <div className="w-10 h-10 rounded-lg bg-red-500/10 flex items-center justify-center flex-shrink-0">
                     <AlertTriangle className="w-5 h-5 text-red-500" />
                   </div>
                   <div>
@@ -1239,7 +1241,7 @@ export default function InspectPage() {
                     value={explanation}
                     onChange={(e) => setExplanation(e.target.value)}
                     placeholder="What did you observe? Be specific..."
-                    className="w-full min-h-[100px] bg-background border border-border text-foreground placeholder:text-muted-foreground rounded-xl p-3 resize-none text-base outline-none focus:border-red-500/50"
+                    className="w-full min-h-[100px] bg-background border border-border text-foreground placeholder:text-muted-foreground rounded-lg p-3 resize-none text-base outline-none focus:border-red-500/50"
                     autoFocus
                   />
                 </div>
@@ -1259,7 +1261,7 @@ export default function InspectPage() {
                       <button
                         key={level}
                         onClick={() => setSeverity(level)}
-                        className={`py-3 px-2 rounded-xl text-sm font-medium transition-all ${
+                        className={`py-3 px-2 rounded-lg text-sm font-medium transition-all ${
                           severity === level
                             ? level === 1 ? 'bg-yellow-500 text-black'
                             : level === 2 ? 'bg-orange-500 text-white'
@@ -1296,13 +1298,13 @@ export default function InspectPage() {
             <div className="max-w-xl mx-auto flex gap-3">
               <button
                 onClick={() => setInputMode('none')}
-                className="flex-1 h-14 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground transition-colors"
+                className="flex-1 h-14 flex items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSubmitFail}
-                className="flex-1 h-14 flex items-center justify-center gap-2 rounded-xl bg-red-500 text-white hover:bg-red-600 transition-colors font-medium"
+                className="flex-1 h-14 flex items-center justify-center gap-2 rounded-lg bg-red-500 text-white hover:bg-red-600 transition-colors font-medium"
               >
                 <AlertTriangle className="w-5 h-5" />
                 Report Issue
